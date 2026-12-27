@@ -37,9 +37,9 @@ python lol_panel.py --lan
 
 ## 项目目录
 
-- 根目录保留战报入口 `lol_panel.py`、自动启动入口 `panel_watcher.py` 和 Windows 设置入口 `panel_settings.pyw`。
+- v1.5.3 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
 - `pengu/phone-report/` 存放插件源码，`docs/` 存放使用文档，`tests/` 存放模拟测试。
 
-v1.5.2 的 Pengu 插件附件名为 `phone-report-v1.5.2.zip`。解压后按[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)安装，插件仍需配合本项目的 Python 脚本运行。
+Pengu 插件仍可使用 `phone-report-v1.5.2.zip`。后台和设置的启动命令见[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)。
 
 在项目根目录运行模拟测试 `python -m unittest -v`。

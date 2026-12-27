@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from panel_web import Report, make_server
+from app.panel_web import Report, make_server
 from tests.test_panel import CATALOGUE, GAME
 
 
@@ -20,7 +20,7 @@ class HistoryTests(unittest.TestCase):
         self.report = Report("16.24.1", self.path)
         self.report.publish(("catalogue", ("16.24.1", CATALOGUE)))
         self.game = deepcopy(GAME)
-        self.clock = self.enterContext(patch("panel_history.monotonic", return_value=100))
+        self.clock = self.enterContext(patch("app.panel_history.monotonic", return_value=100))
 
     def game_at(self, seconds):
         self.game["gameData"]["gameTime"] = seconds
@@ -84,7 +84,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual({record["status"] for record in records}, {"interrupted"})
 
     def test_retention_and_corrupt_storage(self):
-        with patch("panel_history.MAX_MATCHES", 2), patch("panel_history.MAX_POINTS", 2):
+        with patch("app.panel_history.MAX_MATCHES", 2), patch("app.panel_history.MAX_POINTS", 2):
             report = Report(None, self.path)
             for seconds in (100, 12, 1, 5, 9):
                 self.game["gameData"]["gameTime"] = seconds

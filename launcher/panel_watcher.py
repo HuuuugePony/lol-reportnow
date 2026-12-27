@@ -8,10 +8,10 @@ from threading import Thread
 from time import monotonic, sleep, time
 import tkinter as tk
 
-from lol_panel import LOCAL, VERSION, load_catalogue, read_json
-from panel_data import number
-from panel_history import HISTORY_PATH, RECONNECT_SECONDS, Trends
-from panel_web import Report, bind_address, make_server
+from app.panel import LOCAL, VERSION, load_catalogue, read_json
+from app.panel_data import number
+from app.panel_history import HISTORY_PATH, RECONNECT_SECONDS, Trends
+from app.panel_web import Report, bind_address, make_server
 
 REPLAY_SECONDS = 300
 POLL_SECONDS = 2

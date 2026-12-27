@@ -6,7 +6,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from panel_web import Report, bind_address, make_server, valid_pin
+from app.panel_web import Report, bind_address, make_server, valid_pin
 from tests.test_panel import CATALOGUE, GAME
 
 
@@ -21,7 +21,7 @@ class WebTests(unittest.TestCase):
     def test_http_report(self):
         report = Report("16.24.1")
         pin = "0000"
-        with make_server("127.0.0.1", 0, report, pin) as server, patch("panel_web.monotonic") as now:
+        with make_server("127.0.0.1", 0, report, pin) as server, patch("app.panel_web.monotonic") as now:
             now.return_value = 100
             thread = Thread(target=server.serve_forever)
             thread.start()

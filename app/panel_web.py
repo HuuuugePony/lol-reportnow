@@ -12,8 +12,8 @@ import warnings
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from panel_data import Match
-from panel_history import HISTORY_PATH, Trends
+from app.panel_data import Match
+from app.panel_history import HISTORY_PATH, Trends
 
 PRIVATE_NETWORKS = tuple(map(ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 PAGE = Path(__file__).with_name("panel_web.html").read_text(encoding="utf-8-sig")

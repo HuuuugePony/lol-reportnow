@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 from urllib.request import urlopen
 
-import panel_watcher as watcher
+from launcher import panel_watcher as watcher
 
 
 class WatcherTests(unittest.TestCase):

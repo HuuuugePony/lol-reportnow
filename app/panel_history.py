@@ -8,10 +8,10 @@ import sqlite3
 from time import monotonic
 from uuid import uuid4
 
-from panel_data import SCORES, TEAMS, number
+from app.panel_data import SCORES, TEAMS, number
 
 METRICS = ("item_value", *SCORES)
-HISTORY_PATH = Path(__file__).with_name("data") / "history.sqlite3"
+HISTORY_PATH = Path(__file__).resolve().parents[1] / "data" / "history.sqlite3"
 MAX_MATCHES = 50
 MAX_POINTS = 3600
 MAX_EVENTS = 1000

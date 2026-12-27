@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from time import time
 
-from panel_watcher import MODES, read_settings
+from launcher.panel_watcher import MODES, read_settings
 
 LABELS = ("仅本机", "可信局域网 · PIN 登录", "可信局域网 · 免 PIN")
 STATES = {

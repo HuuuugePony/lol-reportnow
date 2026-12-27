@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from panel_data import Match, inventory, team_stat_text
+from app.panel_data import Match, inventory, team_stat_text
 
 CATALOGUE = {"101": {"name": "测试装备", "gold": {"total": 350}}}
 GAME = {

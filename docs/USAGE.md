@@ -1,4 +1,4 @@
-# lol-reportnow · 详细使用说明 (1.5.2)
+# lol-reportnow · 详细使用说明 (1.5.3)
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -42,13 +42,13 @@ JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /ap
 
 ## Pengu 手机战报自动启动（Windows）
 
-也可解压发布附件 `phone-report-v1.5.2.zip`，使用其中的 `phone-report` 文件夹完成第 1 步。附件包含插件源码，后台与设置仍使用项目根目录的 Python 脚本。
+也可解压 `phone-report-v1.5.2.zip`，使用其中的 `phone-report` 文件夹完成第 1 步。已安装的插件可继续使用。以下 Python 命令从项目根目录运行。升级旧快捷方式时，将原脚本参数替换为相应的 `-m launcher.…`，保留原有选项，并确认快捷方式的「起始位置」是项目根目录。
 
 1. 将项目的 `pengu/phone-report` 文件夹复制到 Pengu 的 `plugins` 目录。升级已有插件时只替换 `index.js`，保留 `settings.json`。下次正常打开客户端后，Pengu 1.2.0 及以上可在设置中选「手机战报」。Pengu 1.1.6 可按 Ctrl+K 搜索「手机战报 · 查看状态和地址」，设置使用同名 Windows 面板。
-2. Windows 面板可通过 `pythonw.exe panel_settings.pyw --plugin-dir "C:\你的Pengu目录\plugins\phone-report"` 打开，可为它创建「手机战报设置」开始菜单快捷方式。面板集中显示状态、手机 URL、自动启动、访问方式和端口。新安装默认关闭自动启动，默认访问方式为仅本机。切换访问方式或端口会重启自动战报，已登录手机需要重新连接。每次启动 PIN 模式时，电脑上的独立窗口显示新的四位 PIN。
-3. 后台命令为 `python panel_watcher.py --plugin-dir "C:\你的Pengu目录\plugins\phone-report"`。只有明确传入 `--lan --no-pin` 才允许免登录。此时同一网络的任何设备都可读取战报、趋势和历史，请仅在可信局域网使用。旧设置缺少访问方式或端口时继续沿用启动参数。多网卡可通过 `--lan --bind 192.168.1.23` 指定电脑的私有 IPv4 地址，也可传 `--port` 或 `--patch`。
+2. Windows 面板可通过 `pythonw.exe -m launcher.panel_settings --plugin-dir "C:\你的Pengu目录\plugins\phone-report"` 打开，可为它创建「手机战报设置」开始菜单快捷方式。面板集中显示状态、手机 URL、自动启动、访问方式和端口。新安装默认关闭自动启动，默认访问方式为仅本机。切换访问方式或端口会重启自动战报，已登录手机需要重新连接。每次启动 PIN 模式时，电脑上的独立窗口显示新的四位 PIN。
+3. 后台命令为 `python -m launcher.panel_watcher --plugin-dir "C:\你的Pengu目录\plugins\phone-report"`。只有明确传入 `--lan --no-pin` 才允许免登录。此时同一网络的任何设备都可读取战报、趋势和历史，请仅在可信局域网使用。旧设置缺少访问方式或端口时继续沿用启动参数。多网卡可通过 `--lan --bind 192.168.1.23` 指定电脑的私有 IPv4 地址，也可传 `--port` 或 `--patch`。
 4. 后台每约两秒读取官方本机接口，短时断线会等待恢复。收到结束事件后保留五分钟复盘。若未收到结束事件，连续断线约 90 秒后进入复盘，最晚保留至最后有效快照后五分钟。关闭开关会停止自动启动的服务。端口被占用时后台会提示并重试。
-5. 若需 Windows 登录后静默启动，在 `shell:startup` 新建快捷方式，将第 3 步命令的 Python 换成 `pythonw.exe` 的完整路径，并使用脚本和插件目录的完整路径。路径有空格时分别用双引号包住。卸载时关闭开关，再删除启动项、设置快捷方式和复制的插件目录。后台发现插件入口文件已移除后会自行退出。历史保存在项目的 `data` 目录。
+5. 若需 Windows 登录后静默启动，在 `shell:startup` 新建快捷方式，将第 3 步命令的 Python 换成 `pythonw.exe` 的完整路径，保留 `-m launcher.panel_watcher`，使用插件目录的完整路径，并将「起始位置」设为项目根目录。路径有空格时分别用双引号包住。卸载时关闭开关，再删除启动项、设置快捷方式和复制的插件目录。后台发现插件入口文件已移除后会自行退出。历史保存在项目的 `data` 目录。
 
 插件只在自己的目录保存开关、读取后台状态和地址。战报及历史沿用网页的只读和鉴权规则，PIN 和会话令牌不会出现在插件文件、地址或日志中。Sona 无需改动。[Pengu 设置接口](https://pengu.dev/runtime-api/settings) · [Pengu 插件文件接口](https://pengu.dev/runtime-api/fs)
 
