@@ -1,4 +1,4 @@
-# lol-reportnow · 详细使用说明 (1.5.4)
+# lol-reportnow · 详细使用说明 (1.5.5)
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -21,6 +21,21 @@ Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip
 - 断线时清空当前展示并继续等待。识别到新局后清空上一局曲线。
 
 ## 手机战报和 JSON API
+
+### 访问地址与数据来源
+
+| 用途 | 地址或接口 |
+| --- | --- |
+| 电脑网页（本机模式） | `http://127.0.0.1:8765/` |
+| 手机网页（局域网示例） | `http://192.168.1.23:8765/` |
+| 实时战报 | `GET /api/report` |
+| 趋势与复盘 | `GET /api/trends`、`GET /api/history`、`GET /api/history/<id>` |
+| PIN 登录 | `POST /api/session`，正文为四位 PIN |
+| Riot 对局数据来源（仅游戏电脑本机） | `GET https://127.0.0.1:2999/liveclientdata/allgamedata` |
+| Data Dragon 装备目录 | `https://ddragon.leagueoflegends.com/api/versions.json`；`/cdn/<version>/data/zh_CN/item.json` |
+
+使用 `ipconfig` 查看电脑实际私有 IPv4；示例地址须替换为程序打印的地址。手机和电脑必须接入同一可信局域网。默认端口 8765 可用 `--port` 更改。本机游戏 API 的端口 2999 只在对局期间可用，不对手机或互联网开放。PIN 模式下网页自动登录，直接调用战报 JSON 接口需 `Authorization: Bearer <token>`；不要将 PIN 或令牌写入 URL。
+
 
 网页每两秒刷新。默认展示对局时间、蓝红汇总、装备价值差、十位英雄的等级、K/D/A、补刀和装备估值，以及展开的装备差走势（蓝方减红方）。宽屏将曲线和最近事件放到右侧。手机纵向空间不足或系统放大字体时可下滚查看曲线。个人属性、事件和装备详情可折叠。
 

@@ -29,6 +29,13 @@ Connect your phone to the same trusted local network, open the URL printed in th
 | Local browser | `python lol_panel.py --web` |
 | Phone browser | `python lol_panel.py --lan` |
 
+### Website and API addresses
+
+- Desktop browser: run `python lol_panel.py --web`, then visit **http://127.0.0.1:8765/**.
+- Phone browser: run `python lol_panel.py --lan` and visit the printed LAN URL, for example **http://192.168.1.23:8765/**. Replace the example IPv4 with your PC's actual private address (check `ipconfig`). On a PC with multiple network adapters, use `--bind <private IPv4>`.
+- Report APIs: `GET /api/report`, `GET /api/trends`, and `GET /api/history` on port 8765 by default. A session token is required in PIN mode.
+- Game data source: `GET https://127.0.0.1:2999/liveclientdata/allgamedata` on the gaming PC during a match. The phone connects to the dashboard on port 8765, not the game API on port 2999.
+
 The dashboard interface is currently in Chinese.
 
 ## Optional Pengu companion

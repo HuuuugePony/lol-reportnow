@@ -29,6 +29,13 @@ python lol_panel.py --lan
 | 本机网页 | `python lol_panel.py --web` |
 | 手机网页 | `python lol_panel.py --lan` |
 
+### 网页地址与 API
+
+- 电脑：运行 `python lol_panel.py --web` 后打开 **http://127.0.0.1:8765/**。
+- 手机：运行 `python lol_panel.py --lan`，与电脑连接同一局域网，打开终端显示的地址（例如 **http://192.168.1.23:8765/**）。`192.168.1.23` 是示例，使用 `ipconfig` 查看电脑实际 IPv4；多网卡时可用 `--bind <实际私有 IPv4>` 指定。
+- 战报接口：`GET /api/report`、`GET /api/trends`、`GET /api/history`（默认端口 8765，PIN 模式需会话令牌）。
+- 原始数据来源：游戏运行时电脑本机的 `GET https://127.0.0.1:2999/liveclientdata/allgamedata`；手机访问 8765 战报服务，而非游戏的 2999 端口。
+
 自动启动配置、免 PIN 模式、API 和历史数据说明见 [详细使用说明](docs/USAGE.md)。
 
 ## 数据来源与限制
@@ -39,7 +46,7 @@ python lol_panel.py --lan
 
 ## 项目目录
 
-- v1.5.4 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
+- v1.5.5 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
 - `pengu/phone-report/` 存放插件源码，`docs/` 存放使用文档，`tests/` 存放模拟测试。
 
 Pengu 插件仍可使用 `phone-report-v1.5.2.zip`。后台和设置的启动命令见[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)。
