@@ -8,11 +8,13 @@ import json
 import queue
 import ssl
 import threading
-import time
 import tkinter as tk
 from tkinter import ttk
+
+from panel_data import Match, TEAMS, fmt, timestamp, value_text
 from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler, urlopen
 
+VERSION = "1.1.0"
 LOCAL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 DD = "https://ddragon.leagueoflegends.com"
 LOCAL_OPENER = build_opener(ProxyHandler({}),
@@ -22,45 +24,77 @@ BLUE, RED = "#66b8ff", "#ff8189"
 
 
 def read_json(url, local=False):
-    req = Request(url, headers={"Accept": "application/json", "User-Agent": "LoL-Local-Panel/1.0"})
+    req = Request(url, headers={"Accept": "application/json", "User-Agent": f"LoL-Local-Panel/{VERSION}"})
     opener = LOCAL_OPENER.open if local else urlopen
     with opener(req, timeout=2 if local else 8) as r:
         return json.load(r)
 
 
-def inventory(items, catalogue):
-    names, total, unknown = [], 0, 0
-    for item in items or []:
-        iid = str(item.get("itemID", 0))
-        if iid == "0":
+def poll_game(stop, publish):
+    while not stop.is_set():
+        try:
+            data = read_json(LOCAL, local=True)
+        except (OSError, ValueError):
+            data = None
+        publish(("game", data))
+        stop.wait(2)
+
+
+def load_catalogue(patch, publish):
+    try:
+        version = patch or read_json(f"{DD}/api/versions.json")[0]
+        catalogue = read_json(f"{DD}/cdn/{version}/data/zh_CN/item.json")["data"]
+        if not catalogue:
+            raise ValueError("empty catalogue")
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        version, catalogue = "加载失败", {}
+    publish(("catalogue", (version, catalogue)))
+
+
+def draw_chart(canvas, history):
+    canvas.delete("all")
+    width, height = max(canvas.winfo_width(), 100), max(canvas.winfo_height(), 100)
+    valid = [value for _, value in history if value is not None]
+    if not valid:
+        canvas.create_text(width / 2, height / 2, text="暂无可比较的装备估值", fill=MUTED)
+        return
+    scale = max(1, max(map(abs, valid)))
+    start, end = history[0][0], history[-1][0]
+    middle = height / 2
+    canvas.create_line(75, middle, width - 12, middle, fill=MUTED, dash=(3, 4))
+    for y, value in ((12, scale), (middle, 0), (height - 22, -scale)):
+        canvas.create_text(68, y, text=fmt(value), fill=MUTED, anchor="e")
+    canvas.create_text(75, height - 5, text=timestamp(start), fill=MUTED, anchor="sw")
+    if end != start and width > 160:
+        canvas.create_text(width - 12, height - 5, text=timestamp(end), fill=MUTED, anchor="se")
+    previous = None
+    for seconds, value in history:
+        if value is None:
+            previous = None
             continue
-        count = max(1, int(item.get("count") or 1))
-        ref = catalogue.get(iid, {})
-        name = ref.get("name") or item.get("displayName") or iid
-        names.append(name + (f" ×{count}" if count > 1 else ""))
-        price = ref.get("gold", {}).get("total")
-        if isinstance(price, (int, float)):
-            total += price * count
+        x = 75 + (width - 87) * (seconds - start) / max(1, end - start)
+        y = middle - value * (middle - 22) / scale
+        color = BLUE if value >= 0 else RED
+        if previous:
+            canvas.create_line(*previous, x, y, fill=color, width=2)
         else:
-            unknown += count
-    return "、".join(names) or "—", int(total), unknown
-
-
-def value_text(total, unknown):
-    return f"{total:,}" if not unknown else f"{total:,}+?"
+            canvas.create_oval(x-2, y-2, x+2, y+2, fill=color, outline="")
+        previous = (x, y)
 
 
 def main(patch=None):
     root = tk.Tk()
-    root.title("峡谷数据 · 本地只读面板")
+    root.title(f"峡谷数据 · {VERSION}")
     root.geometry("1120x690")
-    root.minsize(840, 540)
+    root.minsize(740, 570)
     root.configure(bg=BG)
     messages = queue.Queue()
     stop = threading.Event()
     catalogue = {}
     version = "正在加载"
     last_data = None
+    match = Match()
+    history = []
 
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -87,75 +121,98 @@ def main(patch=None):
         tk.Label(box, text=title, bg=CARD, fg=MUTED, font=("Microsoft YaHei UI", 10)).pack(anchor="w")
         val = tk.Label(box, text="—", bg=CARD, fg=color, font=("Microsoft YaHei UI", 23, "bold"))
         val.pack(anchor="w")
-        return val
+        detail = tk.Label(box, bg=CARD, fg=TEXT, justify="left", anchor="w")
+        detail.pack(fill="x")
+        return val, detail
 
-    blue = card(0, "蓝方 · 装备价值", BLUE)
-    red = card(1, "红方 · 装备价值", RED)
-    delta = card(2, "装备价值差 · 蓝减红", TEXT)
+    blue, blue_stats = card(0, "蓝方 · 装备价值", BLUE)
+    red, red_stats = card(1, "红方 · 装备价值", RED)
+    delta, _ = card(2, "装备价值差 · 蓝减红", TEXT)
+    own = tk.Label(root, bg=BG, fg=TEXT, anchor="w", justify="left")
+    own.pack(fill="x", padx=20, pady=(0, 8))
 
-    columns = ("team", "champion", "level", "kda", "cs", "gold", "items")
-    table = ttk.Treeview(root, columns=columns, show="headings", height=10)
+    style.configure("TNotebook", background=BG, borderwidth=0)
+    style.configure("TNotebook.Tab", background=CARD, foreground=TEXT, padding=(12, 5))
+    style.map("TNotebook.Tab", background=[("selected", "#34465c")])
+    tabs = ttk.Notebook(root)
+    tabs.pack(fill="both", expand=True, padx=20)
+    wrapper, trends, feed = [tk.Frame(tabs, bg=CARD) for _ in range(3)]
+    for frame, label in zip((wrapper, trends, feed), ("选手数据", "装备价值差", "最近事件")):
+        tabs.add(frame, text=label)
+    columns = ("team", "champion", "position", "level", "kda", "cs", "rate",
+               "vision", "state", "count", "gold", "items")
+    table = ttk.Treeview(wrapper, columns=columns, show="headings", height=10)
     for key, title, width in zip(columns,
-            ("队伍", "英雄", "等级", "K / D / A", "补刀", "装备估值", "当前装备"),
-            (62, 108, 56, 100, 60, 90, 550)):
+            ("队伍", "英雄", "位置", "等级", "K / D / A", "补刀", "刀/分",
+             "视野", "状态", "装备数", "装备估值", "当前装备"),
+            (55, 90, 75, 45, 95, 50, 55, 50, 85, 65, 85, 330)):
         table.heading(key, text=title)
-        table.column(key, width=width, minwidth=width if key != "items" else 180,
-                     anchor="w" if key in ("champion", "items") else "center",
-                     stretch=key == "items")
+        table.column(key, width=width, minwidth=width, anchor="center", stretch=key == "items")
+    for axis, side, fill in (("y", "right", "y"), ("x", "bottom", "x")):
+        bar = ttk.Scrollbar(wrapper, orient="vertical" if axis == "y" else "horizontal",
+                            command=getattr(table, axis + "view"))
+        table.configure(**{axis + "scrollcommand": bar.set})
+        bar.pack(side=side, fill=fill)
+    table.pack(fill="both", expand=True)
     table.tag_configure("ORDER", foreground=BLUE)
     table.tag_configure("CHAOS", foreground=RED)
-    wrapper = tk.Frame(root, bg=BG)
-    wrapper.pack(fill="both", expand=True, padx=20, pady=(0, 6))
-    # Treeview has root as parent; place it in wrapper using the geometry manager.
-    table.pack(in_=wrapper, fill="both", expand=True)
-    foot = tk.Label(root, bg=BG, fg=MUTED, font=("Microsoft YaHei UI", 10),
-                    anchor="w", justify="left")
-    foot.pack(fill="x", padx=20, pady=(0, 13))
+    chart = tk.Canvas(trends, bg=CARD, highlightthickness=0)
+    chart.pack(fill="both", expand=True)
+    chart.bind("<Configure>", lambda _: draw_chart(chart, history))
+    timeline = tk.Listbox(feed, bg=CARD, fg=TEXT, borderwidth=0,
+                          highlightthickness=0, font=("Microsoft YaHei UI", 11))
+    scrollbar = ttk.Scrollbar(feed, orient="vertical", command=timeline.yview)
+    timeline.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side="right", fill="y")
+    timeline.pack(fill="both", expand=True, padx=10, pady=6)
+    foot = tk.Label(root, bg=BG, fg=MUTED, anchor="w", justify="left")
+    foot.pack(fill="x", padx=20, pady=(6, 10))
+    foot.bind("<Configure>", lambda event: foot.configure(wraplength=event.width))
 
     def render(data):
-        totals = {}
-        players = data.get("allPlayers") or []
+        nonlocal history
         table.delete(*table.get_children())
-        for player in sorted(players, key=lambda p: (p.get("team") != "ORDER", p.get("team", ""))):
-            team = player.get("team", "?")
-            scores = player.get("scores") or {}
-            items, val, missing = inventory(player.get("items"), catalogue)
-            t, m = totals.get(team, (0, 0))
-            totals[team] = (t + val, m + missing)
-            gold = value_text(val, missing) if catalogue else "—"
+        timeline.delete(0, "end")
+        if data is None:
+            status.config(text="● 未连接 · 等待对局", fg=MUTED)
+            for label in (blue, red, delta, blue_stats, red_stats, own):
+                label.config(text="—")
+            history = []
+            draw_chart(chart, history)
+            foot.config(text=f"等待 127.0.0.1:2999 · 装备目录 {version}")
+            return
+        view = match.snapshot(data, catalogue, version, patch)
+        for team, value, details in (("ORDER", blue, blue_stats), ("CHAOS", red, red_stats)):
+            summary = view["teams"].get(team, {})
+            value.config(text=value_text(summary.get("item_value")))
+            kda = " / ".join(fmt(summary.get(k)) for k in ("kills", "deaths", "assists"))
+            details.config(text=f"K/D/A  {kda}   补刀 {fmt(summary.get('creepScore'))}\n"
+                                f"平均等级 {fmt(summary.get('level'))}   视野 {fmt(summary.get('wardScore'))}")
+        difference = view["delta"]
+        delta.config(text="—" if difference is None else f"{difference:+,}")
+        for row in view["players"]:
+            team = row["team"]
             table.insert("", "end", values=(
-                {"ORDER": "蓝方", "CHAOS": "红方"}.get(team, team),
-                player.get("championName", "?"), player.get("level", "—"),
-                f'{scores.get("kills", 0)} / {scores.get("deaths", 0)} / {scores.get("assists", 0)}',
-                scores.get("creepScore", "—"), gold, items), tags=(team,))
-        b, bu = totals.get("ORDER", (0, 0))
-        r, ru = totals.get("CHAOS", (0, 0))
-        valid_teams = set(totals) == {"ORDER", "CHAOS"}
-        blue.config(text=value_text(b, bu) if catalogue and valid_teams else "—")
-        red.config(text=value_text(r, ru) if catalogue and valid_teams else "—")
-        delta.config(text=f"{b-r:+,}" if catalogue and valid_teams and not bu and not ru else "—",
-                     fg=BLUE if b > r else RED if b < r else TEXT)
-        seconds = int((data.get("gameData") or {}).get("gameTime", 0))
-        status.config(text=f"● 已连接  ·  {seconds//60:02d}:{seconds%60:02d}", fg="#8ee4af")
-        foot.config(text=f"装备价格来源：Data Dragon {version}  |  +? 表示未识别装备，差值暂不计算\n"
-                         "请使用匹配游戏版本的价格。估值不含未花金币，也不是战斗力。"
-                         "仅本地显示，每 2 秒刷新。")
-
-    def poll():
-        while not stop.is_set():
-            try:
-                messages.put(("game", read_json(LOCAL, local=True)))
-            except Exception as exc:
-                messages.put(("error", type(exc).__name__))
-            stop.wait(2)
-
-    def load_catalogue():
-        try:
-            v = patch or read_json(f"{DD}/api/versions.json")[0]
-            result = read_json(f"{DD}/cdn/{v}/data/zh_CN/item.json")
-            messages.put(("catalogue", (v, result["data"])))
-        except Exception:
-            messages.put(("catalogue", ("加载失败，装备不估值", {})))
+                TEAMS.get(team, team), row["champion"], row["position"], fmt(row["level"]),
+                " / ".join(fmt(row[key]) for key in ("kills", "deaths", "assists")),
+                fmt(row["creepScore"]), fmt(row["cs_per_min"]), fmt(row["wardScore"]),
+                row["status"], fmt(row["item_count"]), value_text(row["item_value"]),
+                row["items"]), tags=(team,))
+        active = view["active"]
+        own.config(text=f"可用金币 {fmt(active['currentGold'])}   "
+                        f"生命 {fmt(active['currentHealth'])}/{fmt(active['maxHealth'])}   "
+                        f"{active['resourceType']} {fmt(active['resourceValue'])}/{fmt(active['resourceMax'])}\n"
+                        f"攻击 {fmt(active['attackDamage'])}   法强 {fmt(active['abilityPower'])}   "
+                        f"护甲 {fmt(active['armor'])}   魔抗 {fmt(active['magicResist'])}")
+        for seconds, label, detail in view["events"]:
+            timeline.insert("end", f"{timestamp(seconds)}   {label}   {detail}")
+        if not view["events"]:
+            timeline.insert("end", "暂无可显示事件")
+        history = view["history"]
+        draw_chart(chart, history)
+        status.config(text=f"● 已连接  ·  {timestamp(view['seconds'])}", fg="#8ee4af")
+        foot.config(text=view["price_note"] + " · +? 表示部分价格未知\n"
+                         "装备估值仅计当前持有装备，与真实总经济有别。")
 
     def update():
         nonlocal catalogue, version, last_data
@@ -166,18 +223,9 @@ def main(patch=None):
                 break
             if event == "catalogue":
                 version, catalogue = payload
-                if last_data is not None:
-                    render(last_data)
-            elif event == "game":
-                last_data = payload
-                render(payload)
             else:
-                last_data = None
-                status.config(text="● 未连接 · 请进入对局", fg=MUTED)
-                table.delete(*table.get_children())
-                for label in (blue, red, delta):
-                    label.config(text="—")
-                foot.config(text=f"等待 127.0.0.1:2999  ·  价格：{version}")
+                last_data = payload
+            render(last_data)
         if not stop.is_set():
             root.after(200, update)
 
@@ -186,13 +234,15 @@ def main(patch=None):
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", close)
-    threading.Thread(target=poll, daemon=True).start()
-    threading.Thread(target=load_catalogue, daemon=True).start()
+    threading.Thread(target=poll_game, args=(stop, messages.put), daemon=True).start()
+    threading.Thread(target=load_catalogue, args=(patch, messages.put), daemon=True).start()
+    render(None)
     update()
     root.mainloop()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--patch", help="与对局匹配的 Data Dragon 版本（如 16.24.1）")
     main(parser.parse_args().patch)
