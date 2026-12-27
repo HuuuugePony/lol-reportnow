@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.request import urlopen
@@ -10,6 +11,23 @@ import panel_watcher as watcher
 
 
 class WatcherTests(unittest.TestCase):
+    def test_settings_preserve_legacy_options_and_require_explicit_no_pin(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            args = SimpleNamespace(plugin_dir=folder, lan=True, no_pin=True, port=8765)
+            path = folder / "settings.json"
+            path.write_text('{"enabled":true}', encoding="utf-8")
+            self.assertEqual(watcher.settings(args), (True, "no_pin", 8765))
+            path.write_text('{"enabled":true,"mode":"pin","port":9011}', encoding="utf-8")
+            self.assertEqual(watcher.settings(args), (True, "pin", 9011))
+            args.no_pin = False
+            path.write_text('{"enabled":true,"mode":"no_pin"}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "--lan --no-pin"):
+                watcher.settings(args)
+            path.write_text('{"enabled":true,"mode":"local","port":true}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                watcher.settings(args)
+
     @unittest.skipUnless(sys.platform == "win32", "Windows watcher entry point")
     def test_settings_to_replay_through_cli(self):
         with TemporaryDirectory() as directory:
@@ -53,8 +71,8 @@ class WatcherTests(unittest.TestCase):
                 elif state == "disabled":
                     raise KeyboardInterrupt
 
-            def simulated_run(args, address):
-                original_run(args, address, observe=lambda: next(observations),
+            def simulated_run(args):
+                original_run(args, observe=lambda: next(observations),
                              pause=pause, clock=lambda: next(moments))
 
             with (
