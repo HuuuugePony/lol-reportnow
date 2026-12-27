@@ -4,13 +4,34 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.request import urlopen
 
 from launcher import panel_watcher as watcher
+from launcher.panel_hotkey import shortcut_loop
 
 
 class WatcherTests(unittest.TestCase):
+    def test_f6_conflict_and_queued_key_after_foreground_change(self):
+        # The second lobby key arrives after the lobby has lost focus.
+        windows = iter([100, 100, 100, 100, None, None])
+        user = Mock()
+        stop = SimpleNamespace(is_set=lambda: user.PeekMessageW.call_count == 6,
+                               wait=lambda _seconds: None)
+        user.RegisterHotKey.side_effect = [False, True]
+
+        def peek(pointer, *_args):
+            pointer._obj.wParam = 1
+            return user.PeekMessageW.call_count in (2, 4)
+
+        user.PeekMessageW.side_effect = peek
+        open_panel, publish = Mock(), Mock()
+        shortcut_loop(user, lambda: next(windows), open_panel, stop, publish)
+        open_panel.assert_called_once_with()
+        user.UnregisterHotKey.assert_called_once_with(None, 1)
+        self.assertEqual([entry.args[0] for entry in publish.call_args_list],
+                         ["conflict", "ready", "ready"])
+
     def test_settings_preserve_legacy_options_and_require_explicit_no_pin(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -61,7 +82,8 @@ class WatcherTests(unittest.TestCase):
                                      state == "replay" and len(addresses) == 3)
                     addresses.append(current["url"])
                     self.assertTrue(current["url"].startswith("http://127.0.0.1:"))
-                    self.assertEqual(set(current), {"state", "url", "lan", "no_pin", "updated"})
+                    self.assertEqual(current["planned_url"], "http://127.0.0.1:8765/")
+                    self.assertFalse(current["guest_allowed"])
                     if len(addresses) == 6:
                         settings.write_text('{"enabled":false}', encoding="utf-8")
                 else:
@@ -71,7 +93,8 @@ class WatcherTests(unittest.TestCase):
                 elif state == "disabled":
                     raise KeyboardInterrupt
 
-            def simulated_run(args):
+            def simulated_run(args, *, shortcut_enabled):
+                self.assertTrue(shortcut_enabled)
                 original_run(args, observe=lambda: next(observations),
                              pause=pause, clock=lambda: next(moments))
 

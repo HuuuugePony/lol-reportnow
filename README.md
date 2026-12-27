@@ -9,7 +9,7 @@
 - 蓝红双方 K/D/A、等级、补刀、视野、装备估值与英雄排行。
 - 实时趋势曲线及关键事件，SQLite 本地历史复盘。
 - 手机友好的紧凑网页，支持可信局域网访问。
-- Windows 可选 Pengu 配套插件与对局自动启停。
+- Windows 可选 Pengu 配套插件与对局自动启停。运行新版后台后，在英雄联盟大厅按 F6 打开控制面板，在面板中按 F6 关闭。支持 Pengu 1.1.6。
 
 ## 快速开始
 
@@ -36,7 +36,7 @@ python lol_panel.py --lan
 - 战报接口：`GET /api/report`、`GET /api/trends`、`GET /api/history`（默认端口 8765，PIN 模式需会话令牌）。
 - 原始数据来源：游戏运行时电脑本机的 `GET https://127.0.0.1:2999/liveclientdata/allgamedata`；手机访问 8765 战报服务，而非游戏的 2999 端口。
 
-自动启动配置、免 PIN 模式、API 和历史数据说明见 [详细使用说明](docs/USAGE.md)。
+控制面板可设置自动启动、访问方式与端口，并复制待对局地址或打开已启动的战报。F6 被占用时仍可用开始菜单快捷方式。自动启动配置、免 PIN 授权、API 和历史数据说明见 [详细使用说明](docs/USAGE.md)。
 
 ## 数据来源与限制
 
@@ -46,7 +46,7 @@ python lol_panel.py --lan
 
 ## 项目目录
 
-- v1.5.5 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
+- v1.5.6 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
 - `pengu/phone-report/` 存放插件源码，`docs/` 存放使用文档，`tests/` 存放模拟测试。
 
 Pengu 插件仍可使用 `phone-report-v1.5.2.zip`。后台和设置的启动命令见[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)。

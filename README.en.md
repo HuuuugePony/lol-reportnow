@@ -9,7 +9,7 @@ A read-only League of Legends live match dashboard and post-match review tool. V
 - Team and champion statistics: K/D/A, levels, CS, vision, estimated item value and rankings.
 - Live charts, key events and local match history stored in SQLite.
 - Compact mobile-friendly web dashboard on a trusted local network.
-- Optional Pengu companion plugin and Windows background match watcher.
+- Optional Pengu companion plugin and Windows background match watcher with an F6 control panel.
 
 ## Quick start
 
@@ -49,7 +49,7 @@ python -m launcher.panel_watcher --plugin-dir "C:\path\to\Pengu\plugins\phone-re
 pythonw.exe -m launcher.panel_settings --plugin-dir "C:\path\to\Pengu\plugins\phone-report"
 ~~~
 
-Enable automatic startup and select a trusted LAN access mode in the settings panel. With the watcher running, the report starts when a match begins and remains available for five minutes after the match ends. For login startup, multi-adapter networking and other options, see the [detailed usage guide (Chinese)](docs/USAGE.md).
+With the v1.5.6 watcher running, press F6 in the League lobby to open the Windows control panel, and F6 in the panel to close it. This works alongside Pengu 1.1.6. If F6 is occupied or the watcher is offline, use the existing settings launcher or Start menu shortcut. The panel controls automatic startup, access mode and port. It shows a planned URL before a match and enables Open once the report is running. Guest access still requires explicitly starting the watcher with `--lan --no-pin`. With the watcher running, the report starts when a match begins and remains available for five minutes after the match ends. For login startup, multi-adapter networking and other options, see the [detailed usage guide (Chinese)](docs/USAGE.md).
 
 ## Data and limitations
 

@@ -44,7 +44,7 @@ async function showStatus() {
     if (status.lan && !status.no_pin) message += '，PIN 见电脑上的独立窗口。'
   }
   if (status.no_pin) message += ' 同一网络的任何设备均可读取战报和历史。'
-  if (!files) message += ' 在 Windows 开始菜单打开「手机战报设置」可修改。'
+  if (!files) message += ' 大厅按 F6 打开手机战报设置，也可使用 Windows 开始菜单快捷方式。'
   Toast.info(message, { duration: 12000 })
 }
 

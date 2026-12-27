@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 from secrets import randbelow
-from threading import Thread
+from threading import Event, Thread
 from time import monotonic, sleep, time
 import tkinter as tk
 
@@ -149,11 +149,24 @@ class Watcher:
         return "running" if active else "reconnecting"
 
 
-def run(args, *, observe=game_snapshot, pause=sleep, clock=monotonic):
+def run(args, *, observe=game_snapshot, pause=sleep, clock=monotonic, shortcut_enabled=False):
     folder = args.plugin_dir
     status_path = folder / "status.json"
     temporary = folder / "status.local.tmp"
     watcher = Watcher(args)
+    hotkey = "ready"
+    stop_hotkey = Event()
+    shortcut = None
+
+    def publish(value):
+        nonlocal hotkey
+        hotkey = value
+
+    if shortcut_enabled:
+        from launcher.panel_hotkey import watch
+
+        shortcut = Thread(target=watch, args=(folder, stop_hotkey, publish), daemon=True)
+        shortcut.start()
     if args.lan and args.no_pin:
         print("免 PIN 模式：同一网络的任何设备均可读取战报和历史。请仅在可信局域网使用。", flush=True)
     try:
@@ -161,8 +174,18 @@ def run(args, *, observe=game_snapshot, pause=sleep, clock=monotonic):
             if not (folder / "index.js").is_file():
                 break
             state = watcher.tick(clock(), observe)
+            planned_url = None
+            try:
+                _, mode, port = settings(args)
+                address = bind_address(mode != "local", args.bind if mode != "local" else None)
+                planned_url = f"http://{address}:{port}/"
+            except (OSError, ValueError):
+                pass
             payload = dict(state=state, url=watcher.url, lan=watcher.mode != "local",
-                           no_pin=watcher.mode == "no_pin", updated=time())
+                           no_pin=watcher.mode == "no_pin", updated=time(),
+                           planned_url=planned_url, default_mode="no_pin" if args.no_pin else
+                           "pin" if args.lan else "local", default_port=args.port,
+                           guest_allowed=args.lan and args.no_pin, hotkey=hotkey)
             try:
                 temporary.write_text(json.dumps(payload), encoding="utf-8")
                 temporary.replace(status_path)
@@ -180,6 +203,9 @@ def run(args, *, observe=game_snapshot, pause=sleep, clock=monotonic):
     except KeyboardInterrupt:
         pass
     finally:
+        stop_hotkey.set()
+        if shortcut is not None:
+            shortcut.join()
         watcher.stop()
         try:
             status_path.unlink(missing_ok=True)
@@ -220,7 +246,7 @@ def main():
                 locking(lock.fileno(), LK_NBLCK, 1)
             except OSError:
                 parser.error("此插件目录已有战报后台运行")
-            run(args)
+            run(args, shortcut_enabled=True)
     except (OSError, ValueError, tk.TclError) as error:
         parser.error(str(error))
 
