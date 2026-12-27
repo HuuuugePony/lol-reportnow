@@ -6,21 +6,30 @@
 import argparse
 import json
 import queue
+import re
 import ssl
 import threading
 import tkinter as tk
 from tkinter import ttk
 
 from panel_data import Match, TEAMS, fmt, timestamp, value_text
-from urllib.request import Request, build_opener, HTTPSHandler, ProxyHandler, urlopen
+from urllib.request import (HTTPRedirectHandler, HTTPSHandler, ProxyHandler,
+                            Request, build_opener, urlopen)
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 LOCAL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 DD = "https://ddragon.leagueoflegends.com"
-LOCAL_OPENER = build_opener(ProxyHandler({}),
-                            HTTPSHandler(context=ssl._create_unverified_context()))
 BG, CARD, TEXT, MUTED = "#101620", "#1b2532", "#e5ecf5", "#9aa8b9"
 BLUE, RED = "#66b8ff", "#ff8189"
+
+
+class NoLocalRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+LOCAL_OPENER = build_opener(ProxyHandler({}), NoLocalRedirect(),
+                            HTTPSHandler(context=ssl._create_unverified_context()))
 
 
 def read_json(url, local=False):
@@ -245,4 +254,22 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--patch", help="与对局匹配的 Data Dragon 版本（如 16.24.1）")
-    main(parser.parse_args().patch)
+    parser.add_argument("--web", action="store_true", help="启动浏览器战报")
+    parser.add_argument("--lan", action="store_true", help="允许可信局域网访问，需要设置口令")
+    parser.add_argument("--bind", help="选择局域网网卡的私有 IPv4 地址")
+    parser.add_argument("--port", type=int, default=8765, help="网页端口（默认 8765）")
+    args = parser.parse_args()
+    if args.patch and not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", args.patch):
+        parser.error("--patch 格式应为 16.24.1")
+    if args.lan or args.web or args.bind:
+        from panel_web import bind_address, serve
+
+        if not 1 <= args.port <= 65535:
+            parser.error("--port 必须在 1 至 65535 之间")
+        try:
+            address = bind_address(args.lan, args.bind)
+            serve(address, args.port, args.patch, args.lan, poll_game, load_catalogue)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+    else:
+        main(args.patch)

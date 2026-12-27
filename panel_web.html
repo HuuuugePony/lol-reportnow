@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>峡谷数据</title>
+<style nonce="__NONCE__">
+:root { color-scheme:dark; font:16px system-ui,sans-serif; background:#101620; color:#e5ecf5 }
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:960px; padding:16px }
+header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap }
+h1 { font-size:1.65rem; margin:4px 0 12px }
+h2 { font-size:1rem; margin:0 0 8px }
+p { margin:4px 0; line-height:1.5; overflow-wrap:anywhere }
+small,#status,#note { color:#aab7c7 }
+section,form { background:#1b2532; padding:14px; border-radius:10px; margin-bottom:10px }
+form { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+[hidden] { display:none !important }
+input,button { font:inherit; padding:9px; border:1px solid #52667d; border-radius:6px }
+input { min-width:0; flex:1 }
+button { background:#344b66 }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 230px),1fr)); gap:10px }
+.grid section { margin:0 }
+#teams,#players { margin-bottom:10px }
+.ORDER { color:#80c9ff }
+.CHAOS { color:#ffa0a8 }
+.score { font-size:1.3rem; font-variant-numeric:tabular-nums }
+canvas { display:block; width:100%; height:150px }
+</style>
+<body>
+<header><h1>峡谷数据</h1><p id="status" role="status">正在连接…</p></header>
+<form id="login" hidden>
+  <label for="password">访问口令</label>
+  <input id="password" type="password" autocomplete="off" required>
+  <button type="submit">查看战报</button>
+</form>
+<main id="report" hidden>
+  <div class="grid" id="teams"></div>
+  <section><h2>我的属性</h2><div id="active"></div></section>
+  <section><h2>装备价值差 · 蓝减红 <strong id="delta"></strong></h2>
+    <canvas id="chart" width="600" height="150" aria-label="装备价值差随时间变化"></canvas>
+    <p id="note"></p>
+  </section>
+  <section><h2>最近事件</h2><div id="events"></div></section>
+  <h2>选手数据</h2><div class="grid" id="players"></div>
+</main>
+<script nonce="__NONCE__">
+const byId = id => document.getElementById(id);
+const number = value => value == null ? '—' : value.toLocaleString('zh-CN', {maximumFractionDigits:1});
+const clock = value => value == null ? '—' :
+  [Math.floor(value / 60), Math.floor(value % 60)].map(n => String(n).padStart(2, '0')).join(':');
+const price = value => value ? number(value[0]) + (value[1] ? '+?' : '') : '—';
+const teamNames = {ORDER:'蓝方', CHAOS:'红方'};
+const kda = row => [row.kills, row.deaths, row.assists].map(number).join(' / ');
+let password = '';
+let timer;
+let history = [];
+
+function line(parent, text, tag = 'p', className = '') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  parent.append(node);
+}
+
+function draw() {
+  const canvas = byId('chart');
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = w * ratio;
+  canvas.height = h * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = '#aab7c7';
+  const values = history.filter(point => point[1] != null).map(point => point[1]);
+  if (!values.length) {
+    ctx.fillText('暂无可比较的装备估值', 10, h / 2);
+    return;
+  }
+  const max = Math.max(1, ...values.map(Math.abs));
+  const start = history[0][0];
+  const end = history.at(-1)[0];
+  const x = seconds => 57 + (w - 63) * (seconds - start) / Math.max(1, end - start);
+  const middle = h / 2;
+  ctx.fillText(number(max), 0, 14);
+  ctx.fillText('0', 0, middle + 4);
+  ctx.fillText(number(-max), 0, h - 22);
+  ctx.fillText(clock(start), 57, h - 3);
+  if (start !== end) ctx.fillText(clock(end), w - 38, h - 3);
+  ctx.fillStyle = '#52667d';
+  ctx.fillRect(57, middle, w - 63, 1);
+  let previous = null;
+  for (const [seconds, value] of history) {
+    if (value == null) {
+      previous = null;
+      continue;
+    }
+    const point = [x(seconds), middle - value * (middle - 22) / max];
+    ctx.fillStyle = ctx.strokeStyle = value >= 0 ? '#80c9ff' : '#ffa0a8';
+    if (previous) {
+      ctx.beginPath();
+      ctx.moveTo(...previous);
+      ctx.lineTo(...point);
+      ctx.stroke();
+    } else {
+      ctx.fillRect(point[0] - 2, point[1] - 2, 4, 4);
+    }
+    previous = point;
+  }
+}
+
+function render(data) {
+  byId('report').hidden = !data.connected;
+  byId('status').textContent = data.connected ? '已连接 · ' + clock(data.seconds) : '等待对局';
+  if (!data.connected) return;
+  for (const id of ['teams','active','events','players']) byId(id).replaceChildren();
+  for (const [team, row] of Object.entries(data.teams)) {
+    const card = document.createElement('section');
+    byId('teams').append(card);
+    line(card, teamNames[team] ?? team, 'h2', team);
+    line(card, price(row.item_value) + ' 装备估值', 'p', 'score');
+    line(card, 'K/D/A ' + kda(row) + ' · 补刀 ' + number(row.creepScore));
+    line(card, '平均等级 ' + number(row.level) + ' · 视野 ' + number(row.wardScore));
+  }
+  const a = data.active;
+  line(byId('active'), '金币 ' + number(a.currentGold) + ' · 生命 ' + number(a.currentHealth) +
+    '/' + number(a.maxHealth) + ' · ' + a.resourceType + ' ' + number(a.resourceValue) + '/' + number(a.resourceMax));
+  line(byId('active'), '攻击 ' + number(a.attackDamage) + ' · 法强 ' + number(a.abilityPower) +
+    ' · 护甲 ' + number(a.armor) + ' · 魔抗 ' + number(a.magicResist));
+  byId('delta').textContent = data.delta > 0 ? '+' + number(data.delta) : number(data.delta);
+  byId('note').textContent = data.price_note + ' · +? 表示部分价格未知。估值只计当前持有装备。';
+  history = data.history;
+  draw();
+  for (const [seconds, label, detail] of data.events) {
+    line(byId('events'), [clock(seconds), label, detail].filter(Boolean).join(' · '));
+  }
+  if (!data.events.length) line(byId('events'), '暂无可显示事件');
+  for (const row of data.players) {
+    const card = document.createElement('section');
+    byId('players').append(card);
+    line(card, row.champion + ' · ' + (teamNames[row.team] ?? row.team), 'h2', row.team);
+    line(card, row.position + ' · 等级 ' + number(row.level) + ' · ' + row.status);
+    line(card, 'K/D/A ' + kda(row) + ' · 视野 ' + number(row.wardScore));
+    line(card, '补刀 ' + number(row.creepScore) + ' · ' + number(row.cs_per_min) + ' 刀/分');
+    line(card, '装备 ' + number(row.item_count) + ' 件 · 估值 ' + price(row.item_value));
+    line(card, row.items, 'small');
+  }
+}
+
+async function refresh() {
+  try {
+    const headers = password ? {Authorization:'Bearer ' + password} : {};
+    const response = await fetch('/api/report', {headers, cache:'no-store'});
+    if (response.status === 401) {
+      byId('status').textContent = password ? '口令错误' : '需要访问口令';
+      password = '';
+      byId('report').hidden = true;
+      byId('login').hidden = false;
+      return;
+    }
+    if (!response.ok) throw Error('HTTP');
+    byId('login').hidden = true;
+    render(await response.json());
+  } catch {
+    byId('status').textContent = '服务断开 · 正在重试';
+    byId('report').hidden = true;
+  }
+  timer = window.setTimeout(refresh, 2000);
+}
+byId('login').addEventListener('submit', event => {
+  event.preventDefault();
+  clearTimeout(timer);
+  password = byId('password').value;
+  byId('password').value = '';
+  byId('login').hidden = true;
+  refresh();
+});
+new ResizeObserver(draw).observe(byId('chart'));
+refresh();
+</script>
+</body>
+</html>
