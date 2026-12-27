@@ -1,5 +1,7 @@
 # lol-reportnow
 
+简体中文 | [English](README.en.md)
+
 英雄联盟实时战报与赛后复盘工具。用手机快速查看双方数据，支持电脑桌面观看。
 
 ## 功能
@@ -37,7 +39,7 @@ python lol_panel.py --lan
 
 ## 项目目录
 
-- v1.5.3 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
+- v1.5.4 的战报入口为 `lol_panel.py`。桌面和网页模块位于 `app/`，自动启动与 Windows 设置位于 `launcher/`。
 - `pengu/phone-report/` 存放插件源码，`docs/` 存放使用文档，`tests/` 存放模拟测试。
 
 Pengu 插件仍可使用 `phone-report-v1.5.2.zip`。后台和设置的启动命令见[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)。

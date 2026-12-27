@@ -1,4 +1,4 @@
-# lol-reportnow · 详细使用说明 (1.5.3)
+# lol-reportnow · 详细使用说明 (1.5.4)
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
