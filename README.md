@@ -1,4 +1,4 @@
-# 峡谷数据面板 1.2.2
+# 峡谷数据面板 1.2.3
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -13,6 +13,7 @@ Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip
 - 蓝红双方汇总 K/D/A、补刀、平均等级和视野分。选手表显示位置、状态与复活时间、每分钟补刀、视野和装备数量。表格可横向和纵向滚动。
 - 显示自己的可用金币、生命、资源、攻击、法强、护甲和魔抗，以及近期击杀、防御塔、小龙、先锋和大龙事件。
 - 装备差曲线从打开面板后开始采样，口径为蓝方减红方。装备价格未知时以 +? 标出已知部分，并暂停差值。缺失字段显示为 —，非蓝红两队阵容不计算差值。
+- 装备列表也支持数字 ID 或数字字符串。空列表表示当前没有装备，缺失或无法识别的装备数据按未知处理。对局数据暂时无法解析时会继续轮询，有效数据返回后恢复显示。
 - 对局报告的版本与目录大版本或小版本不符时暂停估值，可用 `--patch` 指定匹配目录。客户端未报告版本且手动指定目录时，面板会标明目录由用户指定。估值只计算当前持有装备。
 - 断线时清空当前展示并继续等待。识别到新局后清空上一局曲线。
 
@@ -28,6 +29,6 @@ Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip
 
 若在可信私人局域网内想直接查看，可运行 `python lol_panel.py --lan --no-pin`。同一网络的任何设备都可读取页面和战报 API，请勿在公共 Wi-Fi 使用。单独使用 `--no-pin` 无效。
 
-JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /api/session` 提交 4 位 PIN，正文类型为 `application/octet-stream`。再用返回的 `token` 构造 `Authorization: Bearer <token>` 请求头读取战报。30 秒内输错 5 次会暂停新登录 30 秒，已登录的页面仍可刷新。断线时返回 `{"connected": false}`。接口只返回战报展示字段，不包含原始对局数据、玩家 Riot ID 或召唤师名。HTTP 仅用于可信局域网，PIN 和令牌通过 HTTP 明文传输，请使用本次专用的 PIN，勿将服务暴露到互联网。
+JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /api/session` 提交 4 位 PIN，正文类型为 `application/octet-stream`。再用返回的 `token` 构造 `Authorization: Bearer <token>` 请求头读取战报。30 秒内输错 5 次会暂停新登录 30 秒，已登录的页面仍可刷新。断线时返回 `{"connected": false}`，对局数据暂时无法解析时额外返回 `"unavailable": true`。接口只返回战报展示字段，不包含原始对局数据、玩家 Riot ID 或召唤师名。HTTP 仅用于可信局域网，PIN 和令牌通过 HTTP 明文传输，请使用本次专用的 PIN，勿将服务暴露到互联网。
 
 模拟测试运行 `python -m unittest -v`。

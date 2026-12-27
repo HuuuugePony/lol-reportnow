@@ -144,7 +144,8 @@ function draw() {
 
 function render(data) {
   byId('report').hidden = !data.connected;
-  byId('status').textContent = data.connected ? '已连接 · ' + clock(data.seconds) : '等待对局';
+  byId('status').textContent = data.connected ? '已连接 · ' + clock(data.seconds) :
+    data.unavailable ? '对局数据暂时不可用 · 正在重试' : '等待对局';
   if (!data.connected) return;
   for (const id of ['teams','active','events','players']) byId(id).replaceChildren();
   for (const [team, row] of Object.entries(data.teams)) {

@@ -32,22 +32,37 @@ def patch_series(version):
 def inventory(items, catalogue):
     if items is None:
         return "—", None, None
+    if isinstance(items, dict) and "itemID" in items:
+        items = [items]
+    if not isinstance(items, (list, tuple)):
+        return "装备数据未知", None, None
+    catalogue = catalogue if isinstance(catalogue, dict) else {}
     names, total, unknown = [], 0, 0
+    complete_count = True
     for item in items:
-        item_id = str(item.get("itemID") or "")
-        if item_id == "0":
+        fields = item if isinstance(item, dict) else {}
+        raw_id = fields.get("itemID") if isinstance(item, dict) else item
+        item_id = str(raw_id) if type(raw_id) is int and raw_id >= 0 else raw_id
+        if not (isinstance(item_id, str) and item_id.isascii() and item_id.isdecimal()):
+            item_id = ""
+            complete_count = False
+        elif not (item_id := item_id.lstrip("0")):
             continue
-        count = item.get("count")
+        count = fields.get("count")
         count = count if type(count) is int and count > 0 else 1
         reference = catalogue.get(item_id, {})
-        name = reference.get("name") or item.get("displayName") or item_id or "未知装备"
+        reference = reference if isinstance(reference, dict) else {}
+        name = next((name for name in (reference.get("name"), fields.get("displayName"))
+                     if isinstance(name, str) and name), item_id or "未知装备")
         names.append(name + (f" ×{count}" if count > 1 else ""))
-        price = number(reference.get("gold", {}).get("total"))
-        if price is None:
+        gold = reference.get("gold")
+        price = number(gold.get("total")) if isinstance(gold, dict) else None
+        if not item_id or price is None or price < 0:
             unknown += count
         else:
             total += price * count
-    return "、".join(names) or "—", len(names), (total, unknown) if catalogue else None
+    return ("、".join(names) or "—", len(names) if complete_count else None,
+            (total, unknown) if catalogue else None)
 
 
 def value_text(value):
@@ -71,8 +86,23 @@ class Match:
         self.ended = False
         self.catalogue_key = None
 
+    def report(self, data, catalogue, version, explicit_patch):
+        if data is None:
+            return {"connected": False}
+        if not isinstance(data, dict) or not data:
+            return {"connected": False, "unavailable": True}
+        try:
+            return self.snapshot(data, catalogue, version, explicit_patch)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return {"connected": False, "unavailable": True}
+
     def snapshot(self, data, catalogue, version, explicit_patch):
-        players = data.get("allPlayers") or []
+        if not isinstance(catalogue, dict):
+            catalogue, version = {}, "加载失败"
+        players = data.get("allPlayers")
+        if players is not None and not isinstance(players, list):
+            raise ValueError("invalid player list")
+        players = players or []
         game = data.get("gameData") or {}
         seconds = number(game.get("gameTime"))
         events = (data.get("events") or {}).get("Events") or []
@@ -90,20 +120,6 @@ class Match:
                 price_note += "（手动指定，客户端未报告版本）"
             else:
                 price_note += "（最新目录，对局版本未核实，仅供估算）"
-
-        catalogue_key = version if catalogue else None
-        if ((seconds is not None and self.seconds is not None and seconds < self.seconds)
-                or (started is not None and self.started is not None and started != self.started)
-                or (roster and self.roster and roster != self.roster)
-                or (self.ended and not ended)
-                or catalogue_key != self.catalogue_key):
-            self.history.clear()
-            self.seconds = self.started = self.roster = None
-        self.seconds = seconds if seconds is not None else self.seconds
-        self.started = started if started is not None else self.started
-        self.roster = roster or self.roster
-        self.ended = ended
-        self.catalogue_key = catalogue_key
 
         groups, rows, heroes = {}, [], {}
         for player in sorted(players, key=lambda p: p.get("team") != "ORDER"):
@@ -143,12 +159,6 @@ class Match:
                 delta = blue[0] - red[0]
         else:
             price_note += " · 当前阵容无法进行蓝红对比"
-        if seconds is not None and (not self.history or seconds > self.history[-1][0]):
-            self.history.append((seconds, delta))
-            del self.history[:-1800]
-        elif self.history and seconds == self.history[-1][0]:
-            self.history[-1] = (seconds, delta)
-
         active = data.get("activePlayer") or {}
         champion_stats = active.get("championStats") or {}
         own = {key: number(champion_stats.get(key)) for key in (
@@ -168,6 +178,27 @@ class Match:
                     details = [str(event[field]) for field in fields if event.get(field)]
                 timeline.append([number(event.get("EventTime")), label, " → ".join(details)])
         timeline.sort(key=lambda event: event[0] if event[0] is not None else -1, reverse=True)
+
+        catalogue_key = version if catalogue else None
+        if ((seconds is not None and self.seconds is not None and seconds < self.seconds)
+                or (started is not None and self.started is not None and started != self.started)
+                or (roster and self.roster and roster != self.roster)
+                or (self.ended and not ended)
+                or catalogue_key != self.catalogue_key):
+            self.history.clear()
+            self.seconds = self.started = self.roster = None
+        self.seconds = seconds if seconds is not None else self.seconds
+        self.started = started if started is not None else self.started
+        self.roster = roster or self.roster
+        self.ended = ended
+        self.catalogue_key = catalogue_key
+
+        if seconds is not None and (not self.history or seconds > self.history[-1][0]):
+            self.history.append((seconds, delta))
+            del self.history[:-1800]
+        elif self.history and seconds == self.history[-1][0]:
+            self.history[-1] = (seconds, delta)
+
         return dict(connected=True, seconds=seconds, teams=summaries, players=rows,
                     active=own, events=timeline[:12], delta=delta,
                     history=self.history.copy(), price_note=price_note)

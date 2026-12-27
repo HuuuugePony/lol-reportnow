@@ -58,8 +58,7 @@ class Report:
                 self.version, self.catalogue = payload
             else:
                 self.game = payload
-            self.view = ({"connected": False} if self.game is None else
-                         self.match.snapshot(self.game, self.catalogue, self.version, self.patch))
+            self.view = self.match.report(self.game, self.catalogue, self.version, self.patch)
 
     def json(self):
         with self.lock:

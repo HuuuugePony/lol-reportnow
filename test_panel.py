@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from panel_data import Match
+from panel_data import Match, inventory
 
 CATALOGUE = {"101": {"name": "测试装备", "gold": {"total": 350}}}
 GAME = {
@@ -65,6 +65,23 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(self.project()["history"], [(120, 700), (122, 700)])
         self.game["gameData"]["gameTime"] = 3
         self.assertEqual(self.project()["history"], [(3, 700)])
+
+    def test_inventory_shapes(self):
+        self.assertEqual(inventory([], CATALOGUE), ("—", 0, (0, 0)))
+        self.assertEqual(inventory(None, CATALOGUE), ("—", None, None))
+        for items in ("101", {"101": {"count": 1}}, {"items": [101]}, {}):
+            with self.subTest(items=items):
+                self.assertEqual(inventory(items, CATALOGUE), ("装备数据未知", None, None))
+        self.assertEqual(inventory({"itemID": "101", "count": 2}, CATALOGUE),
+                         ("测试装备 ×2", 1, (700, 0)))
+        self.assertEqual(inventory(["101", 101, "0", None, {"unrelated": 1}], CATALOGUE),
+                         ("测试装备、测试装备、未知装备、未知装备", None, (700, 2)))
+
+    def test_malformed_catalogue(self):
+        self.assertIsNone(inventory([101], [CATALOGUE])[2])
+        for reference in ("invalid", {"name": [], "gold": None}, {"gold": {"total": -1}}):
+            with self.subTest(reference=reference):
+                self.assertEqual(inventory([101], {"101": reference}), ("101", 1, (0, 1)))
 
 
 if __name__ == "__main__":

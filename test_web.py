@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from threading import Thread
 import unittest
@@ -62,8 +63,13 @@ class WebTests(unittest.TestCase):
                 expect_error(429, login, pin)
                 with get("/api/report", headers=auth) as response:
                     self.assertEqual(json.load(response), {"connected": False})
+                game = deepcopy(GAME)
+                del game["gameData"]["gameVersion"]
+                game["allPlayers"][0]["items"] = ["101", 101]
+                report.publish(("game", game))
+                with get("/api/report", headers=auth) as response:
+                    self.assertIsNone(json.load(response)["delta"])
                 report.publish(("catalogue", ("16.24.1", CATALOGUE)))
-                report.publish(("game", GAME))
                 with get("/api/report", headers=auth) as response:
                     view = json.load(response)
                     self.assertEqual(view["delta"], 700)
@@ -95,6 +101,20 @@ class WebTests(unittest.TestCase):
             try:
                 with urlopen(url + "/api/report", timeout=2) as response:
                     self.assertEqual(json.load(response), {"connected": False})
+                report.publish(("catalogue", ("16.24.1", CATALOGUE)))
+                bad = deepcopy(GAME)
+                bad["allPlayers"][0]["items"] = ["101", "unknown"]
+                report.publish(("game", bad))
+                with urlopen(url + "/api/report", timeout=2) as response:
+                    view = json.load(response)
+                    self.assertEqual(view["players"][0]["item_value"], [350, 1])
+                    self.assertIsNone(view["delta"])
+                report.publish(("game", {**GAME, "activePlayer": "invalid"}))
+                with urlopen(url + "/api/report", timeout=2) as response:
+                    self.assertEqual(json.load(response), {"connected": False, "unavailable": True})
+                report.publish(("game", GAME))
+                with urlopen(url + "/api/report", timeout=2) as response:
+                    self.assertEqual(json.load(response)["delta"], 700)
                 request = Request(url + "/api/session", data=b"0000")
                 with self.assertRaises(HTTPError) as error:
                     urlopen(request, timeout=2)

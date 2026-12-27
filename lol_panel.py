@@ -16,7 +16,7 @@ from panel_data import Match, TEAMS, fmt, timestamp, value_text
 from urllib.request import (HTTPRedirectHandler, HTTPSHandler, ProxyHandler,
                             Request, build_opener, urlopen)
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 LOCAL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 DD = "https://ddragon.leagueoflegends.com"
 BG, CARD, TEXT, MUTED = "#101620", "#1b2532", "#e5ecf5", "#9aa8b9"
@@ -53,8 +53,8 @@ def load_catalogue(patch, publish):
     try:
         version = patch or read_json(f"{DD}/api/versions.json")[0]
         catalogue = read_json(f"{DD}/cdn/{version}/data/zh_CN/item.json")["data"]
-        if not catalogue:
-            raise ValueError("empty catalogue")
+        if not isinstance(version, str) or not isinstance(catalogue, dict) or not catalogue:
+            raise ValueError("invalid catalogue")
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         version, catalogue = "加载失败", {}
     publish(("catalogue", (version, catalogue)))
@@ -182,15 +182,16 @@ def main(patch=None):
         nonlocal history
         table.delete(*table.get_children())
         timeline.delete(0, "end")
-        if data is None:
-            status.config(text="● 未连接 · 等待对局", fg=MUTED)
+        view = match.report(data, catalogue, version, patch)
+        if not view["connected"]:
+            status.config(text="● 对局数据暂时不可用 · 正在重试" if view.get("unavailable") else
+                          "● 未连接 · 等待对局", fg=MUTED)
             for label in (blue, red, delta, blue_stats, red_stats, own):
                 label.config(text="—")
             history = []
             draw_chart(chart, history)
             foot.config(text=f"等待 127.0.0.1:2999 · 装备目录 {version}")
             return
-        view = match.snapshot(data, catalogue, version, patch)
         for team, value, details in (("ORDER", blue, blue_stats), ("CHAOS", red, red_stats)):
             summary = view["teams"].get(team, {})
             value.config(text=value_text(summary.get("item_value")))
