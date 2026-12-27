@@ -18,13 +18,39 @@ form { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 input,button { font:inherit; padding:9px; border:1px solid #52667d; border-radius:6px }
 input { min-width:0; flex:1 }
 button { background:#344b66 }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 230px),1fr)); gap:10px }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 .grid section { margin:0 }
-#teams,#players { margin-bottom:10px }
+#teams,.roster,#note { margin-bottom:8px }
 .ORDER { color:#80c9ff }
 .CHAOS { color:#ffa0a8 }
 .score { font-size:1.3rem; font-variant-numeric:tabular-nums }
 canvas { display:block; width:100%; height:150px }
+details { background:#1b2532; border-radius:8px; margin-bottom:5px; padding:0 10px }
+summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
+.detail { padding-bottom:8px }
+.roster { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed;
+  background:#1b2532; border-radius:8px; font-variant-numeric:tabular-nums }
+.roster th,.roster td { padding:5px 2px; text-align:center; overflow-wrap:anywhere }
+.roster th:first-child { width:26%; padding-left:8px; text-align:left }
+.roster th:nth-child(2) { width:10% }
+.roster th:nth-child(3) { width:23% }
+.roster th:nth-child(4) { width:15% }
+.roster tbody th { font-weight:600 }
+.roster tbody tr:nth-child(odd) { background:#ffffff08 }
+.roster tbody + tbody tr:first-child > * { border-top:1px solid #52667d }
+@media (max-width:600px) {
+  body { padding:8px; font-size:12px }
+  header { gap:6px }
+  h1 { font-size:16px; margin:1px 0 6px }
+  h2 { font-size:12px; margin-bottom:2px }
+  p { margin:2px 0; line-height:1.35 }
+  #teams { gap:6px }
+  #teams section { padding:6px 8px; border-radius:8px }
+  .score { font-size:13px }
+  #note { font-size:11px }
+  .roster th,.roster td { padding-block:3px; height:24px }
+  summary { min-height:32px }
+}
 </style>
 <body>
 <header><h1>峡谷数据</h1><p id="status" role="status">正在连接…</p></header>
@@ -36,13 +62,17 @@ canvas { display:block; width:100%; height:150px }
 </form>
 <main id="report" hidden>
   <div class="grid" id="teams"></div>
-  <section><h2>我的属性</h2><div id="active"></div></section>
-  <section><h2>装备价值差 · 蓝减红 <strong id="delta"></strong></h2>
+  <details><summary>装备价值差 · 蓝减红 <strong id="delta"></strong></summary>
     <canvas id="chart" width="600" height="150" aria-label="装备价值差随时间变化"></canvas>
-    <p id="note"></p>
-  </section>
-  <section><h2>最近事件</h2><div id="events"></div></section>
-  <h2>选手数据</h2><div class="grid" id="players"></div>
+  </details>
+  <p id="note"></p>
+  <table class="roster" id="roster" aria-label="蓝红双方选手数据">
+    <thead><tr><th scope="col">英雄</th><th scope="col">等级</th><th scope="col">K/D/A</th>
+      <th scope="col">补刀</th><th scope="col">装备估值</th></tr></thead>
+  </table>
+  <details><summary>我的属性</summary><div class="detail" id="active"></div></details>
+  <details><summary>最近事件</summary><div class="detail" id="events"></div></details>
+  <details><summary>选手详情与装备</summary><div class="grid detail" id="players"></div></details>
 </main>
 <script nonce="__NONCE__">
 const byId = id => document.getElementById(id);
@@ -131,14 +161,28 @@ function render(data) {
   line(byId('active'), '攻击 ' + number(a.attackDamage) + ' · 法强 ' + number(a.abilityPower) +
     ' · 护甲 ' + number(a.armor) + ' · 魔抗 ' + number(a.magicResist));
   byId('delta').textContent = data.delta > 0 ? '+' + number(data.delta) : number(data.delta);
-  byId('note').textContent = data.price_note + ' · +? 表示部分价格未知。估值只计当前持有装备。';
+  byId('note').textContent = data.price_note + ' · +? 表示部分价格未知。估值只计当前装备，不等于总经济。';
   history = data.history;
   draw();
   for (const [seconds, label, detail] of data.events) {
     line(byId('events'), [clock(seconds), label, detail].filter(Boolean).join(' · '));
   }
   if (!data.events.length) line(byId('events'), '暂无可显示事件');
+  const roster = byId('roster');
+  for (const group of Array.from(roster.tBodies)) group.remove();
+  const groups = new Map();
   for (const row of data.players) {
+    if (!groups.has(row.team)) {
+      const group = document.createElement('tbody');
+      group.setAttribute('aria-label', teamNames[row.team] ?? row.team);
+      groups.set(row.team, group);
+    }
+    const entry = groups.get(row.team).insertRow();
+    line(entry, row.champion, 'th', row.team);
+    entry.firstChild.scope = 'row';
+    for (const value of [number(row.level), kda(row), number(row.creepScore), price(row.item_value)]) {
+      line(entry, value, 'td');
+    }
     const card = document.createElement('section');
     byId('players').append(card);
     line(card, row.champion + ' · ' + (teamNames[row.team] ?? row.team), 'h2', row.team);
@@ -148,6 +192,11 @@ function render(data) {
     line(card, '装备 ' + number(row.item_count) + ' 件 · 估值 ' + price(row.item_value));
     line(card, row.items, 'small');
   }
+  for (const team of ['ORDER', 'CHAOS']) {
+    if (groups.has(team)) roster.append(groups.get(team));
+    groups.delete(team);
+  }
+  for (const group of groups.values()) roster.append(group);
 }
 
 async function refresh() {

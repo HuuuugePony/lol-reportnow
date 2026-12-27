@@ -16,7 +16,7 @@ from panel_data import Match, TEAMS, fmt, timestamp, value_text
 from urllib.request import (HTTPRedirectHandler, HTTPSHandler, ProxyHandler,
                             Request, build_opener, urlopen)
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 LOCAL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 DD = "https://ddragon.leagueoflegends.com"
 BG, CARD, TEXT, MUTED = "#101620", "#1b2532", "#e5ecf5", "#9aa8b9"

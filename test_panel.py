@@ -48,12 +48,18 @@ class MatchTests(unittest.TestCase):
         self.assertIsNone(self.project()["delta"])
         self.game["allPlayers"][1]["team"] = "CHAOS"
         self.game["gameData"]["gameVersion"] = "16.25.1"
-        self.assertIsNone(self.project("16.24.1")["delta"])
+        mismatch = self.project("16.24.1")
+        self.assertIsNone(mismatch["delta"])
+        self.assertIn("--patch", mismatch["price_note"])
         del self.game["gameData"]["gameVersion"]
-        self.assertIsNone(self.project()["delta"])
+        fallback = self.project()
+        self.assertEqual(fallback["delta"], 700)
+        self.assertEqual(fallback["history"], [(120, 700)])
+        self.assertIn("对局版本未核实", fallback["price_note"])
         self.assertEqual(self.project("16.24.1")["delta"], 700)
 
     def test_history_resets_on_new_match(self):
+        del self.game["gameData"]["gameVersion"]
         self.project()
         self.game["gameData"]["gameTime"] = 122
         self.assertEqual(self.project()["history"], [(120, 700), (122, 700)])

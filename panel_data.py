@@ -84,13 +84,12 @@ class Match:
         price_note = f"装备目录 {version}"
         if catalogue and game_version and patch_series(str(game_version)) != patch_series(version):
             catalogue = {}
-            price_note = f"目录 {version} 与对局版本 {game_version} 不匹配，暂停估值"
+            price_note = f"目录 {version} 与对局版本 {game_version} 不匹配，暂停估值。请用 --patch 指定匹配目录"
         elif catalogue and not game_version:
             if explicit_patch:
                 price_note += "（手动指定，客户端未报告版本）"
             else:
-                catalogue = {}
-                price_note += "（客户端未报告版本，请用 --patch 指定匹配目录）"
+                price_note += "（最新目录，对局版本未核实，仅供估算）"
 
         catalogue_key = version if catalogue else None
         if ((seconds is not None and self.seconds is not None and seconds < self.seconds)
