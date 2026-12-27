@@ -9,6 +9,7 @@ from secrets import token_urlsafe
 import socket
 import warnings
 from threading import Event, Lock, Thread
+from time import monotonic
 
 from panel_data import Match
 
@@ -66,14 +67,25 @@ class Report:
         return json.dumps(view, ensure_ascii=False, allow_nan=False).encode()
 
 
-def make_server(address, port, report, password=None):
-    expected = ("Bearer " + password).encode() if password else None
+def valid_pin(pin):
+    return len(pin) == 4 and pin.isascii() and pin.isdecimal()
+
+
+def make_server(address, port, report, pin=None):
+    if pin is not None and not valid_pin(pin):
+        raise ValueError("PIN 必须是 4 位 ASCII 数字")
+    token = token_urlsafe(32) if pin is not None else None
+    expected = ("Bearer " + token).encode() if token else None
+    attempts = 0
+    deadline = 0
+    login_lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             pass
 
-        def reply(self, status, body, content_type="text/plain; charset=utf-8", nonce=None):
+        def reply(self, status, body, content_type="text/plain; charset=utf-8",
+                  nonce=None, retry_after=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
@@ -84,17 +96,22 @@ def make_server(address, port, report, password=None):
                              "default-src 'none'; connect-src 'self'; frame-ancestors 'none'; "
                              f"base-uri 'none'; form-action 'none'; script-src 'nonce-{nonce}'; "
                              f"style-src 'nonce-{nonce}'" if nonce else "default-src 'none'")
+            if retry_after is not None:
+                self.send_header("Retry-After", str(retry_after))
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self):
+        def valid_host(self):
             port = self.server.server_port
             allowed = {f"{address}:{port}"}
             if address == "127.0.0.1":
                 allowed.add(f"localhost:{port}")
             if port == 80:
                 allowed.update(host.split(":")[0] for host in tuple(allowed))
-            if self.headers.get("Host", "").lower() not in allowed:
+            return self.headers.get("Host", "").lower() in allowed
+
+        def do_GET(self):
+            if not self.valid_host():
                 self.reply(400, b"Invalid Host")
             elif self.path == "/":
                 nonce = token_urlsafe(18)
@@ -103,31 +120,71 @@ def make_server(address, port, report, password=None):
             elif self.path == "/api/report":
                 supplied = self.headers.get("Authorization", "").encode()
                 if expected is not None and not compare_digest(supplied, expected):
-                    self.reply(401, b"Access password required")
+                    self.reply(401, b"Session token required")
                 else:
                     self.reply(200, report.json(), "application/json; charset=utf-8")
             else:
                 self.reply(404, b"Not found")
 
+        def do_POST(self):
+            nonlocal attempts, deadline
+            if not self.valid_host():
+                self.reply(400, b"Invalid Host")
+                return
+            if self.path != "/api/session" or pin is None:
+                self.reply(404, b"Not found")
+                return
+            origin = self.headers.get("Origin")
+            if origin is not None and origin != "http://" + self.headers["Host"]:
+                self.reply(403, b"Invalid Origin")
+                return
+            if (self.headers.get("Content-Type") != "application/octet-stream"
+                    or self.headers.get("Content-Length") != "4"
+                    or self.headers.get("Transfer-Encoding")):
+                self.reply(400, b"Expected four PIN digits")
+                return
+            self.connection.settimeout(3)
+            supplied = self.rfile.read(4)
+            retry_after = None
+            with login_lock:
+                now = monotonic()
+                if now >= deadline:
+                    attempts = 0
+                authenticated = attempts < 5 and compare_digest(supplied, pin.encode("ascii"))
+                if not authenticated:
+                    if attempts < 5:
+                        attempts += 1
+                        if attempts in (1, 5):
+                            deadline = now + 30
+                    if attempts >= 5:
+                        retry_after = max(1, int(deadline - now + 0.999))
+            if authenticated:
+                self.reply(200, json.dumps({"token": token}).encode(), "application/json")
+            elif retry_after is not None:
+                self.reply(429, b"PIN attempts temporarily limited", retry_after=retry_after)
+            else:
+                self.reply(401, b"Incorrect PIN")
+
     return ThreadingHTTPServer((address, port), Handler)
 
 
-def serve(address, port, patch, lan, poll_game, load_catalogue):
-    password = None
-    if lan:
+def serve(address, port, patch, lan, poll_game, load_catalogue, *, no_pin=False):
+    pin = None
+    if lan and not no_pin:
         with warnings.catch_warnings():
             warnings.simplefilter("error", GetPassWarning)
             try:
-                password = getpass("设置本次手机访问口令（至少 16 个字符）: ")
+                pin = getpass("设置本次手机访问 PIN（4 位数字）: ")
             except (GetPassWarning, EOFError) as error:
                 raise ValueError("请从支持隐藏输入的终端运行局域网模式") from error
-    if lan and (len(password) < 16 or not password.isascii() or
-                not all(33 <= ord(char) <= 126 for char in password)):
-        raise ValueError("请使用至少 16 个可打印 ASCII 字符作为独立访问口令，不含空格")
+    if pin is not None and not valid_pin(pin):
+        raise ValueError("PIN 必须是 4 位 ASCII 数字，可使用前导 0")
     report = Report(patch)
     stop = Event()
-    with make_server(address, port, report, password) as server:
+    with make_server(address, port, report, pin) as server:
         print(f"战报地址  http://{address}:{server.server_port}/", flush=True)
+        if lan and no_pin:
+            print("免 PIN 模式：同网络任何设备均可读取战报。请勿在公共 Wi-Fi 使用。", flush=True)
         if lan:
             print("仅在可信局域网使用。按 Ctrl+C 关闭。", flush=True)
         Thread(target=poll_game, args=(stop, report.publish), daemon=True).start()

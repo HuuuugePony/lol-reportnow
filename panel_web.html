@@ -29,8 +29,9 @@ canvas { display:block; width:100%; height:150px }
 <body>
 <header><h1>峡谷数据</h1><p id="status" role="status">正在连接…</p></header>
 <form id="login" hidden>
-  <label for="password">访问口令</label>
-  <input id="password" type="password" autocomplete="off" required>
+  <label for="pin">4 位访问 PIN</label>
+  <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}"
+         minlength="4" maxlength="4" autocomplete="off" required>
   <button type="submit">查看战报</button>
 </form>
 <main id="report" hidden>
@@ -51,7 +52,7 @@ const clock = value => value == null ? '—' :
 const price = value => value ? number(value[0]) + (value[1] ? '+?' : '') : '—';
 const teamNames = {ORDER:'蓝方', CHAOS:'红方'};
 const kda = row => [row.kills, row.deaths, row.assists].map(number).join(' / ');
-let password = '';
+let token = '';
 let timer;
 let history = [];
 
@@ -151,11 +152,11 @@ function render(data) {
 
 async function refresh() {
   try {
-    const headers = password ? {Authorization:'Bearer ' + password} : {};
+    const headers = token ? {Authorization:'Bearer ' + token} : {};
     const response = await fetch('/api/report', {headers, cache:'no-store'});
     if (response.status === 401) {
-      byId('status').textContent = password ? '口令错误' : '需要访问口令';
-      password = '';
+      byId('status').textContent = '请输入访问 PIN';
+      token = '';
       byId('report').hidden = true;
       byId('login').hidden = false;
       return;
@@ -169,13 +170,32 @@ async function refresh() {
   }
   timer = window.setTimeout(refresh, 2000);
 }
-byId('login').addEventListener('submit', event => {
+byId('login').addEventListener('submit', async event => {
   event.preventDefault();
   clearTimeout(timer);
-  password = byId('password').value;
-  byId('password').value = '';
-  byId('login').hidden = true;
-  refresh();
+  const pin = byId('pin').value;
+  byId('pin').value = '';
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/session', {method:'POST',
+      headers:{'Content-Type':'application/octet-stream'}, body:pin, cache:'no-store'});
+    if (response.status === 429) {
+      byId('status').textContent = '尝试次数过多，请在 ' + response.headers.get('Retry-After') + ' 秒后重试';
+    } else if (response.status === 401) {
+      byId('status').textContent = 'PIN 错误';
+    } else if (response.ok) {
+      token = (await response.json()).token;
+      byId('login').hidden = true;
+      refresh();
+    } else {
+      byId('status').textContent = '无法登录，请重试';
+    }
+  } catch {
+    byId('status').textContent = '服务断开，请重试';
+  } finally {
+    button.disabled = false;
+  }
 });
 new ResizeObserver(draw).observe(byId('chart'));
 refresh();

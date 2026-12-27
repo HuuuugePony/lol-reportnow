@@ -1,4 +1,4 @@
-# 峡谷数据面板 1.2.0
+# 峡谷数据面板 1.2.1
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -19,11 +19,13 @@ Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip
 ## 手机战报和 JSON API
 
 1. 让手机与运行面板的电脑连接同一个可信 Wi-Fi。
-2. 在电脑终端运行 `python lol_panel.py --lan`。按提示输入本次专用口令，使用至少 16 个不含空格的可打印 ASCII 字符。
-3. 在手机浏览器打开终端显示的 HTTP 地址并输入口令。按 Ctrl+C 停止服务。
+2. 在电脑终端运行 `python lol_panel.py --lan`。按提示设置本次专用的 4 位 ASCII 数字 PIN，可使用前导 0，例如 0123。
+3. 在手机浏览器打开终端显示的 HTTP 地址并输入 PIN。按 Ctrl+C 停止服务。
 
 电脑有多块网卡时，可用 `python lol_panel.py --lan --bind 192.168.1.23` 指定电脑的 Wi-Fi IPv4 地址，示例地址需替换。只在电脑浏览器看时，运行 `python lol_panel.py --web` 并打开 `http://127.0.0.1:8765/`。可用 `--port` 改端口，`--patch` 同样适用。
 
-JSON 接口为 `GET /api/report`。局域网模式用 `Authorization: Bearer <访问口令>` 请求头传递口令。断线时返回 `{"connected": false}`。接口只返回战报展示字段，不包含原始对局数据、玩家 Riot ID 或召唤师名。HTTP 仅用于可信局域网，口令在 HTTP 上以明文传输，勿使用其他服务的口令或暴露到互联网。
+若在可信私人局域网内想直接查看，可运行 `python lol_panel.py --lan --no-pin`。同一网络的任何设备都可读取页面和战报 API，请勿在公共 Wi-Fi 使用。单独使用 `--no-pin` 无效。
+
+JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /api/session` 提交 4 位 PIN，正文类型为 `application/octet-stream`。再用返回的 `token` 构造 `Authorization: Bearer <token>` 请求头读取战报。30 秒内输错 5 次会暂停新登录 30 秒，已登录的页面仍可刷新。断线时返回 `{"connected": false}`。接口只返回战报展示字段，不包含原始对局数据、玩家 Riot ID 或召唤师名。HTTP 仅用于可信局域网，PIN 和令牌通过 HTTP 明文传输，请使用本次专用的 PIN，勿将服务暴露到互联网。
 
 模拟测试运行 `python -m unittest -v`。

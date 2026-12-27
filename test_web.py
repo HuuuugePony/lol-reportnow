@@ -1,10 +1,11 @@
 import json
 from threading import Thread
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from panel_web import Report, bind_address, make_server
+from panel_web import Report, bind_address, make_server, valid_pin
 from test_panel import CATALOGUE, GAME
 
 
@@ -18,8 +19,9 @@ class WebTests(unittest.TestCase):
 
     def test_http_report(self):
         report = Report("16.24.1")
-        password = "test-only-password"
-        with make_server("127.0.0.1", 0, report, password) as server:
+        pin = "0000"
+        with make_server("127.0.0.1", 0, report, pin) as server, patch("panel_web.monotonic") as now:
+            now.return_value = 100
             thread = Thread(target=server.serve_forever)
             thread.start()
             url = f"http://127.0.0.1:{server.server_port}"
@@ -27,19 +29,37 @@ class WebTests(unittest.TestCase):
             def get(path, **options):
                 return urlopen(Request(url + path, **options), timeout=2)
 
-            auth = {"Authorization": f"Bearer {password}"}
+            def login(value):
+                return get("/api/session", data=value.encode(),
+                           headers={"Content-Type": "application/octet-stream"})
+
+            def expect_error(status, request, *args, **kwargs):
+                with self.assertRaises(HTTPError) as error:
+                    request(*args, **kwargs)
+                with error.exception as response:
+                    self.assertEqual(response.code, status)
+                    return response.headers
+
             try:
                 with get("/") as page:
                     html = page.read().decode()
                     self.assertIn("width=device-width", html)
                     self.assertIn("/api/report", html)
                     self.assertIn("nonce-", page.headers["Content-Security-Policy"])
-                    self.assertNotIn(password, html)
-                for headers in ({}, {"Authorization": "Bearer wrong"}):
-                    with self.assertRaises(HTTPError) as error:
-                        get("/api/report", headers=headers)
-                    self.assertEqual(error.exception.code, 401)
-                    error.exception.close()
+                    self.assertIn('inputmode="numeric"', html)
+                    self.assertIn('pattern="[0-9]{4}"', html)
+                for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": f"Bearer {pin}"}):
+                    expect_error(401, get, "/api/report", headers=headers)
+                expect_error(400, login, "12345")
+                with login(pin) as response:
+                    token = json.load(response)["token"]
+                    self.assertGreaterEqual(len(token), 40)
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                auth = {"Authorization": f"Bearer {token}"}
+                for _ in range(4):
+                    expect_error(401, login, "9999")
+                self.assertEqual(expect_error(429, login, "9999")["Retry-After"], "30")
+                expect_error(429, login, pin)
                 with get("/api/report", headers=auth) as response:
                     self.assertEqual(json.load(response), {"connected": False})
                 report.publish(("catalogue", ("16.24.1", CATALOGUE)))
@@ -50,18 +70,36 @@ class WebTests(unittest.TestCase):
                     self.assertNotIn("Private#", repr(view))
                     self.assertNotIn("allPlayers", view)
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
+                now.return_value = 131
+                with login(pin) as response:
+                    self.assertEqual(response.status, 200)
+                expect_error(404, get, "/api/report", headers=auth, method="POST")
+                expect_error(404, get, "/liveclientdata/allgamedata", headers=auth)
+                expect_error(400, get, "/api/report", headers={**auth, "Host": "external.example"})
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+    def test_ascii_pin_only(self):
+        self.assertTrue(valid_pin("0000"))
+        for pin in ("012", "01234", " 012", "１２３４", "1e03"):
+            self.assertFalse(valid_pin(pin))
+
+    def test_report_without_pin_stays_read_only(self):
+        report = Report(None)
+        with make_server("127.0.0.1", 0, report) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            url = f"http://127.0.0.1:{server.server_port}"
+            try:
+                with urlopen(url + "/api/report", timeout=2) as response:
+                    self.assertEqual(json.load(response), {"connected": False})
+                request = Request(url + "/api/session", data=b"0000")
                 with self.assertRaises(HTTPError) as error:
-                    get("/api/report", headers=auth, method="POST")
-                self.assertEqual(error.exception.code, 501)
-                error.exception.close()
-                with self.assertRaises(HTTPError) as error:
-                    get("/liveclientdata/allgamedata", headers=auth)
-                self.assertEqual(error.exception.code, 404)
-                error.exception.close()
-                with self.assertRaises(HTTPError) as error:
-                    get("/api/report", headers={**auth, "Host": "external.example"})
-                self.assertEqual(error.exception.code, 400)
-                error.exception.close()
+                    urlopen(request, timeout=2)
+                with error.exception as response:
+                    self.assertEqual(response.code, 404)
             finally:
                 server.shutdown()
                 thread.join()
