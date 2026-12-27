@@ -4,57 +4,125 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>峡谷数据</title>
 <style nonce="__NONCE__">
-:root { color-scheme:dark; font:16px system-ui,sans-serif; background:#101620; color:#e5ecf5 }
+:root { color-scheme:dark; font:14px Arial,"Microsoft YaHei",sans-serif; background:#090f17; color:#ecf2fb;
+  --blue:#68bcff; --red:#ff858f; --muted:#9aadc4; --edge:#253244; --panel:#101a27 }
 * { box-sizing:border-box }
-body { margin:0 auto; max-width:960px; padding:16px }
-header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap }
-h1 { font-size:1.65rem; margin:4px 0 12px }
-h2 { font-size:1rem; margin:0 0 8px }
-p { margin:4px 0; line-height:1.5; overflow-wrap:anywhere }
-small,#status,#note { color:#aab7c7 }
-section,form { background:#1b2532; padding:14px; border-radius:10px; margin-bottom:10px }
-form { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 [hidden] { display:none !important }
-input,button,select { font:inherit; padding:9px; border:1px solid #52667d; border-radius:6px }
-input { min-width:0; flex:1 }
-button { background:#344b66 }
-.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
-.grid section { margin:0 }
-#teams,.roster,#note { margin-bottom:8px }
-.ORDER { color:#80c9ff }
-.CHAOS { color:#ffa0a8 }
-.score { font-size:1.3rem; font-variant-numeric:tabular-nums }
-canvas { display:block; width:100%; height:150px }
-nav,.filters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px }
-button[aria-pressed="true"] { background:#235990 }
-.filters label { display:flex; align-items:center; gap:4px; flex-wrap:wrap }
-.filters select { max-width:100% }
-#series-chart { height:250px }
-details { background:#1b2532; border-radius:8px; margin-bottom:5px; padding:0 10px }
-summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
-.detail { padding-bottom:8px }
-.roster { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed;
-  background:#1b2532; border-radius:8px; font-variant-numeric:tabular-nums }
-.roster th,.roster td { padding:5px 2px; text-align:center; overflow-wrap:anywhere }
-.roster th:first-child { width:26%; padding-left:8px; text-align:left }
-.roster th:nth-child(2) { width:10% }
+body { margin:auto; max-width:1280px; padding:0 28px 32px; font-variant-numeric:tabular-nums }
+header,nav,.filters,.sort,.legend,form,#replay-picker { display:flex; align-items:center; gap:10px }
+header { justify-content:space-between; height:64px }
+h1,h2,p { margin:0 }
+h1 { font-size:21px; white-space:nowrap; letter-spacing:1px }
+h1:before { content:""; display:inline-block; width:22px; height:18px; background:linear-gradient(90deg,var(--blue) 45%,transparent 45% 55%,var(--red) 55%); clip-path:polygon(0 0,100% 0,50% 100%); margin-right:9px }
+h2 { font-size:1em }
+p { line-height:1.6; overflow-wrap:anywhere }
+small,#note,#range,label,#status,thead { color:var(--muted) }
+#status.live { font:bold 1.2em monospace; color:#ecf2fb }
+.live:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 8px 2px 0; background:#55ddb3 }
+button,select,input { font:inherit; color:inherit; background:#172333; border:1px solid #304259; border-radius:5px; padding:9px; min-width:0 }
+button,summary,select { cursor:pointer }
+button:hover,summary:hover { color:white; background:#1c2b40 }
+input,#replay { flex:1 }
+nav { border-bottom:1px solid var(--edge); margin-bottom:16px; gap:24px }
+nav button,.sort button { border:0; background:transparent; color:var(--muted); padding:11px 12px; font-weight:bold }
+nav button { border-radius:0; font-size:1.08em }
+nav button[aria-pressed=true] { box-shadow:inset 0 -2px var(--blue); color:var(--blue) }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.ORDER { color:var(--blue) }
+.CHAOS { color:var(--red) }
+#board { position:relative; margin-bottom:16px }
+#teams { gap:2px }
+#teams section { padding:16px 22px; background:var(--panel); border-top:2px solid currentColor }
+#teams .ORDER { background:linear-gradient(110deg,#132f49,#101b29) }
+#teams .CHAOS { background:linear-gradient(250deg,#38212e,#1b1926); text-align:right }
+#teams p:not(.score) { color:#bdccdd; display:inline-block; margin-right:12px }
+#teams .CHAOS p:not(.score) { margin:0 0 0 12px }
+.score { font-weight:bold; font-size:2.35em; line-height:1.32 }
+#gap { position:absolute; left:50%; transform:translateX(-50%); top:18%; text-align:center; color:#bbc8da; background:#0d1521; padding:7px 18px; border:1px solid var(--edge); border-radius:6px }
+#delta { display:block; font:bold 1.5em monospace; margin-top:3px }
+.sort { gap:3px; margin-bottom:8px }
+.sort button[aria-pressed=true] { color:#bce1ff; background:#173655 }
+.sort small { margin-left:auto }
+.roster { width:100%; table-layout:fixed; border-collapse:collapse; background:var(--panel) }
+.roster th,.roster td { padding:0 14px; height:42px; text-align:right; overflow-wrap:anywhere; border-bottom:1px solid #202c3c }
+.roster th:first-child { width:30%; text-align:left }
+.roster th:nth-child(2) { width:12% }
 .roster th:nth-child(3) { width:23% }
 .roster th:nth-child(4) { width:15% }
-.roster tbody th { font-weight:600 }
-.roster tbody tr:nth-child(odd) { background:#ffffff08 }
-.roster tbody + tbody tr:first-child > * { border-top:1px solid #52667d }
-@media (max-width:600px) {
-  body { padding:8px; font-size:12px }
-  header { gap:6px }
-  h1 { font-size:16px; margin:1px 0 6px }
-  h2 { font-size:12px; margin-bottom:2px }
-  p { margin:2px 0; line-height:1.35 }
-  #teams { gap:6px }
-  #teams section { padding:6px 8px; border-radius:8px }
-  .score { font-size:13px }
-  #note { font-size:11px }
-  .roster th,.roster td { padding-block:3px; height:24px }
-  summary { min-height:32px }
+.roster small { display:inline-block; width:2em; font-weight:normal }
+.roster td:last-child,.creepScore td:nth-child(4) { font-weight:bold }
+.creepScore :is(th,td):nth-child(4),.item_value :is(th,td):last-child { background:#ffffff08; color:#ffda91 }
+.kda { display:inline-grid; grid-template-columns:2.1ch auto 2.1ch auto 2.1ch; gap:.32em; text-align:center }
+.kda i { color:var(--muted); font-style:normal }
+thead { background:#172333 }
+tbody tr:hover { background:#182537 }
+tbody + tbody tr:first-child > * { border-top:2px solid #405167 }
+#note,#range { margin:10px 0; font-size:.92em }
+details { background:var(--panel); margin-bottom:6px; padding:0 14px; border-radius:5px; overflow-wrap:anywhere }
+summary { padding:14px 0; font-weight:bold }
+summary::marker { color:var(--muted) }
+.detail,#players section,#sample-players,#replay-events { padding-bottom:10px }
+#players section,#events p,#sample-players p { border-top:1px solid var(--edge); padding-top:6px; padding-bottom:6px }
+#replay-picker { margin-bottom:12px }
+.filters label { display:flex; align-items:center; gap:8px; min-width:0 }
+select { color:#edf5ff; text-overflow:ellipsis }
+.legend { min-height:44px; font-weight:bold; font-size:1.18em; gap:20px; overflow-wrap:anywhere }
+.legend span:first-child { color:#bdcce0; font:1em monospace }
+canvas { display:block; width:100%; height:205px; touch-action:pan-y; cursor:crosshair }
+#series-chart { height:clamp(245px,45vh,500px); background:var(--panel); margin-bottom:8px }
+#replay-details { margin-top:16px }
+#sample-time { color:white; font:bold 1.15em monospace }
+#sample-index { width:100%; margin:0; padding:10px 0; accent-color:var(--blue) }
+#replay-events { max-height:380px; overflow:auto }
+#replay-events button { display:block; width:100%; text-align:left; background:transparent; border:0; border-top:1px solid var(--edge) }
+#replay-events button:is(:hover,[aria-current=true]) { background:#203959 }
+@media(min-width:900px) {
+  #report { display:grid; grid-template-columns:1.8fr 1fr; column-gap:22px }
+  #board,#report>details { grid-column:1/-1 }
+  #standings,aside { min-width:0 }
+  #spread .legend { min-height:24px }
+}
+@media(max-width:1100px) {
+  #teams p:not(.score) { display:block; margin:0 }
+  .roster th,.roster td { padding-inline:6px }
+}
+@media(max-width:650px) {
+  body { padding:0 9px 24px; font-size:12px }
+  header { height:41px }
+  h1 { font-size:16px }
+  h1:before { width:16px; height:14px; margin-right:6px }
+  nav { gap:0; margin-bottom:9px }
+  nav button { flex:1; padding:9px 0 }
+  #board { margin-bottom:8px }
+  #teams section { padding:8px; font-size:11px }
+  #teams p { line-height:1.55 }
+  .score { font-size:21px }
+  #gap { top:8px; padding:5px 7px; font-size:10px }
+  .sort { margin-bottom:6px }
+  .sort button { padding:8px }
+  #spread { position:relative; padding:0 8px }
+  #spread .legend { position:absolute; right:10px; top:0; min-height:36px; font-size:12px; pointer-events:none }
+  #chart { height:120px; height:clamp(102px,calc(60svh - 326px),210px) }
+  #standings { margin-bottom:8px }
+  .roster th,.roster td { height:clamp(26px,3.65vh,34px); padding:0 5px }
+  .roster th:first-child { width:31%; padding-right:0 }
+  .roster th:nth-child(2) { width:11% }
+  .roster th:nth-child(4) { width:14% }
+  .roster td:nth-child(3) { padding-inline:1px }
+  #teams p:not(.score) { margin:0 }
+  #teams .CHAOS p:not(.score) { margin:0 }
+  .roster th:nth-child(3) { width:24% }
+  .roster small { width:1.35em }
+  #note { margin:7px 0 }
+  summary { padding:11px 0 }
+  .kda { gap:.2em }
+  .legend { gap:12px; font-size:1.1em }
+  .filters label { font-size:0; flex:1 }
+  select { font-size:12px; width:100%; padding:9px 5px }
+  #replay-details .grid,#players { display:flex; flex-direction:column; gap:0 }
+  #replay-events { max-height:178px }
+  #replay-details details:last-child { order:-1 }
+  #series-chart { height:34vh }
 }
 </style>
 <body>
@@ -71,22 +139,36 @@ summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
   <button type="button" data-view="history" aria-pressed="false">历史复盘</button>
 </nav>
 <main id="report" hidden>
-  <div class="grid" id="teams"></div>
-  <details><summary>装备价值差 · 蓝减红 <strong id="delta"></strong></summary>
-    <canvas id="chart" width="600" height="150" aria-label="装备价值差随时间变化"></canvas>
-  </details>
-  <p id="note"></p>
+  <div id="board">
+    <div id="teams" class="grid"></div>
+    <div id="gap">蓝减红<strong id="delta"></strong></div>
+  </div>
+  <div id="standings">
+  <div class="sort">
+    <button data-sort="team" aria-pressed="true">队伍阵容</button>
+    <button data-sort="creepScore" aria-pressed="false">补刀榜</button>
+    <button data-sort="item_value" aria-pressed="false">估值榜</button>
+    <small>补刀按 10 刀更新</small>
+  </div>
   <table class="roster" id="roster" aria-label="蓝红双方选手数据">
     <thead><tr><th scope="col">英雄</th><th scope="col">等级</th><th scope="col">K/D/A</th>
       <th scope="col">补刀</th><th scope="col">装备估值</th></tr></thead>
   </table>
-  <details><summary>我的属性</summary><div class="detail" id="active"></div></details>
-  <details><summary>最近事件</summary><div class="detail" id="events"></div></details>
+  </div>
+  <aside>
+    <details id="spread" open><summary>装备差 · 蓝减红（金）</summary>
+      <div class="legend" id="spread-value"></div>
+      <canvas id="chart" aria-label="装备价值差随时间变化"></canvas>
+    </details>
+    <p id="note"></p>
+    <details id="recent"><summary>最近事件</summary><div class="detail" id="events"></div></details>
+    <details><summary>我的属性</summary><div class="detail" id="active"></div></details>
+  </aside>
   <details><summary>选手详情与装备</summary><div class="grid detail" id="players"></div></details>
 </main>
 <section id="trends" aria-label="趋势图与历史复盘" hidden>
+  <label id="replay-picker" hidden>记录时间 <select id="replay"></select></label>
   <div class="filters">
-    <label id="replay-picker" hidden>对局 <select id="replay"></select></label>
     <label>指标 <select id="metric">
       <option>装备估值（金币）</option><option>击杀（次）</option><option>死亡（次）</option>
       <option>助攻（次）</option><option>补刀（刀）</option><option>视野（分）</option>
@@ -94,16 +176,16 @@ summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
     <label>对象 <select id="hero"><option value="">队伍</option></select></label>
   </div>
   <p id="range" role="status"></p>
-  <p id="legend"></p>
+  <div class="legend" id="legend"></div>
   <canvas id="series-chart" aria-label="所选指标随对局时间变化"></canvas>
-  <small>记录从采集启动后开始。缺报或断线处留空。装备估值只计当前装备。</small>
+  <small>滑动或悬停读数 · 对局时间（分:秒） · 缺报或断线处留空。仅计当前装备，补刀按 10 刀更新。</small>
   <div id="replay-details" hidden>
-    <details><summary>采样时刻的英雄等级与装备</summary>
-      <label for="sample-index">对局时间 <output id="sample-time"></output></label>
-      <input id="sample-index" type="range" min="0" max="0" value="0">
-      <div id="sample-players"></div>
-    </details>
-    <details><summary>关键事件</summary><div id="replay-events"></div></details>
+    <label for="sample-index">采样时刻 <output id="sample-time"></output></label>
+    <input id="sample-index" type="range" min="0" max="0" value="0">
+    <div class="grid">
+      <details open><summary>英雄等级与装备</summary><div id="sample-players"></div></details>
+      <details open><summary>关键事件 · 点按定位最近采样</summary><div id="replay-events"></div></details>
+    </div>
   </div>
 </section>
 <script nonce="__NONCE__">
@@ -125,76 +207,213 @@ let timer;
 let history = [];
 let tab = 'report';
 let trend;
+let trendKey;
 let refreshing = false;
-let renderedReplay;
+let players = [], sortKey = "team";
 
 function line(parent, text, tag = 'p', className = '') {
   const node = document.createElement(tag);
   node.textContent = text;
   node.className = className;
   parent.append(node);
+  return node;
+}
+
+const colors = {ORDER:'#68bcff', CHAOS:'#ff858f'};
+const cursors = new Map();
+const plots = new Map();
+function nearest(points, time) {
+  let low = 0, high = points.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (points[mid][0] < time) low = mid + 1;
+    else high = mid;
+  }
+  return low && time - points[low-1][0] <= points[low][0] - time ? low-1 : low;
 }
 
 function draw() {
-  const canvas = byId('chart');
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
+  plot('chart', history, [{label:'差值', read:p => p[1]}], 'spread-value');
+}
+
+function drawTrend() {
+  const hero = byId('hero').value;
+  const metric = byId('metric').selectedIndex;
+  const lines = (hero ? [hero] : ['ORDER','CHAOS']).map(key => ({
+    team:hero ? trend.heroes[key][0] : key,
+    label:hero ? trend.heroes[key][1] : teamNames[key],
+    read:p => p[2][key]?.[metric]
+  }));
+  plot('series-chart', trend?.points ?? [], lines, 'legend');
+}
+
+function plot(id, points, lines, legendId) {
+  const canvas = byId(id);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = w * ratio;
-  canvas.height = h * ratio;
   const ctx = canvas.getContext('2d');
-  ctx.scale(ratio, ratio);
-  ctx.font = '12px system-ui';
-  ctx.fillStyle = '#aab7c7';
-  const values = history.filter(point => point[1] != null).map(point => point[1]);
+  if (canvas.width !== Math.round(w*ratio) || canvas.height !== Math.round(h*ratio)) {
+    canvas.width = Math.round(w*ratio);
+    canvas.height = Math.round(h*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.font = '11px Arial';
+  ctx.fillStyle = '#a4b7ce';
+  const legend = byId(legendId);
+  legend.replaceChildren();
+  plots.delete(id);
+  const spread = id === 'chart';
+  const cursor = cursors.get(id);
+  const index = cursor == null || !points.length ? points.length-1 : nearest(points,cursor);
+  if (points.length) {
+    line(legend, clock(points[index][0]), 'span');
+    for (const series of lines) {
+      const v = series.read(points[index]);
+      line(legend, series.label + '  ' + (spread && v > 0 ? '+' : '') + number(v),
+        'span', series.team ?? (v > 0 ? 'ORDER' : v < 0 ? 'CHAOS' : ''));
+    }
+  }
+  const values = lines.flatMap(s => points.map(s.read)).filter(Number.isFinite);
   if (!values.length) {
-    ctx.fillText('暂无可比较的装备估值', 10, h / 2);
+    ctx.fillText('该指标暂无完整数据', 12, h/2);
     return;
   }
-  const max = Math.max(1, ...values.map(Math.abs));
-  const start = history[0][0];
-  const end = history.at(-1)[0];
-  const x = seconds => 57 + (w - 63) * (seconds - start) / Math.max(1, end - start);
-  const middle = h / 2;
-  ctx.fillText(number(max), 0, 14);
-  ctx.fillText('0', 0, middle + 4);
-  ctx.fillText(number(-max), 0, h - 22);
-  ctx.fillText(clock(start), 57, h - 3);
-  if (start !== end) ctx.fillText(clock(end), w - 38, h - 3);
-  ctx.fillStyle = '#52667d';
-  ctx.fillRect(57, middle, w - 63, 1);
-  let previous = null;
-  for (const [seconds, value] of history) {
-    if (value == null) {
-      previous = null;
-      continue;
+  const min = Math.min(...values), max = Math.max(...values);
+  const raw = Math.max(1, (max-min)/Math.floor(h/48));
+  const base = 10 ** Math.floor(Math.log10(raw));
+  const step = [1,2,5,10].find(n => n*base >= raw)*base;
+  let lo = Math.floor(min/step)*step, hi = Math.ceil(max/step)*step;
+  if (lo === hi) {
+    hi += step;
+    if (lo || spread) lo -= step;
+  }
+  const left = Math.max(24, ...[lo,hi].map(v => ctx.measureText(number(v)).width)) + 14;
+  const right = w-24, top = 16, bottom = h-29;
+  const start = points[0][0], end = points.at(-1)[0];
+  const x = t => left + (right-left)*(t-start)/(end-start || 1);
+  const y = v => bottom - (bottom-top)*(v-lo)/(hi-lo);
+  plots.set(id, {points, time:px => start+(px-left)*(end-start)/(right-left)});
+  function stroke(a,b,c,d,color) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(a,b);
+    ctx.lineTo(c,d);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.textAlign = 'right';
+  for (let tick=0; tick<=Math.round((hi-lo)/step); tick++) {
+    const v = lo + tick*step;
+    ctx.fillText(number(v),left-7,y(v)+4);
+    stroke(left,y(v),right,y(v),v === 0 ? '#53687d' : '#263446');
+  }
+  ctx.textAlign = 'center';
+  const spacing = (end-start)*60/(right-left);
+  const interval = [1,2,5,10,15,30,60,120,180,300,600,900,1800,3600]
+    .find(seconds => seconds >= spacing) ?? Math.ceil(spacing);
+  const ticks = [start];
+  for (let t=Math.ceil(start/interval)*interval; t<end; t+=interval) {
+    if (t-start >= spacing && end-t >= spacing) ticks.push(t);
+  }
+  if (clock(start) !== clock(end)) ticks.push(end);
+  for (const t of ticks) {
+    ctx.fillText(clock(t),x(t),h-8);
+    stroke(x(t),top,x(t),bottom,'#1e2b3a');
+  }
+  function dot(px,py,r,color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px,py,r,0,Math.PI*2);
+    ctx.fill();
+  }
+  const split = ctx.createLinearGradient(0,top,0,bottom);
+  const zero = Math.max(0,Math.min(1,hi/(hi-lo)));
+  split.addColorStop(zero, colors.ORDER);
+  split.addColorStop(zero, colors.CHAOS);
+  ctx.lineWidth = 1.9;
+  ctx.lineJoin = 'round';
+  for (const series of lines) {
+    const color = spread ? split : colors[series.team] ?? '#ffffff';
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    let prev;
+    for (const point of points) {
+      const v = series.read(point);
+      const gap = spread ? prev && point[0]-prev[0]>8 : point[1];
+      if (v == null || gap) prev = null;
+      if (v == null) continue;
+      if (prev) ctx.lineTo(x(point[0]),y(v));
+      else {
+        ctx.moveTo(x(point[0]),y(v));
+        ctx.lineTo(x(point[0])+.1,y(v));
+      }
+      prev = point;
     }
-    const point = [x(seconds), middle - value * (middle - 22) / max];
-    ctx.fillStyle = ctx.strokeStyle = value >= 0 ? '#80c9ff' : '#ffa0a8';
-    if (previous) {
-      ctx.beginPath();
-      ctx.moveTo(...previous);
-      ctx.lineTo(...point);
-      ctx.stroke();
-    } else {
-      ctx.fillRect(point[0] - 2, point[1] - 2, 4, 4);
-    }
-    previous = point;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  const selected = points[index], px = x(selected[0]);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4,4]);
+  if (cursor != null) {
+    stroke(px,top,px,bottom,'#adbed5');
+    const ref = lines.map(s => s.read(selected)).find(Number.isFinite);
+    if (ref != null) stroke(left,y(ref),right,y(ref),'#adbed5');
+  }
+  ctx.setLineDash([]);
+  for (const series of lines) {
+    const v = series.read(selected);
+    if (v == null) continue;
+    dot(px,y(v),5,'#0b1320');
+    dot(px,y(v),3.5,spread ? split : colors[series.team] ?? '#ffffff');
   }
 }
 
+for (const canvas of document.querySelectorAll('canvas')) {
+  const id = canvas.id;
+  const redraw = id === 'chart' ? draw : drawTrend;
+  const inspect = event => {
+    const plot = plots.get(id);
+    if (!plot) return;
+    const i = nearest(plot.points,plot.time(event.clientX-canvas.getBoundingClientRect().left));
+    if (id === 'series-chart' && tab === 'history') {
+      if (trend?.details && Number(byId('sample-index').value) !== i) seek(i);
+    }
+    else {
+      cursors.set(id,plot.points[i][0]);
+      redraw();
+    }
+  };
+  canvas.onpointerdown = event => {
+    canvas.setPointerCapture(event.pointerId);
+    inspect(event);
+  };
+  canvas.onpointermove = inspect;
+  canvas.onpointerleave = () => {
+    if (id === 'series-chart' && tab === 'history') return;
+    cursors.delete(id);
+    redraw();
+  };
+}
+
 function render(data) {
+  if (!data.connected || data.seconds < history.at(-1)?.[0]) cursors.delete('chart');
   byId('report').hidden = !data.connected;
   byId('status').textContent = data.connected ? '已连接 · ' + clock(data.seconds) :
     data.unavailable ? '对局数据暂时不可用 · 正在重试' : '等待对局';
+  byId('status').className = data.connected ? 'live' : '';
   if (!data.connected) return;
+  players = data.players;
+  renderRoster();
   for (const id of ['teams','active','events','players']) byId(id).replaceChildren();
   for (const [team, row] of Object.entries(data.teams)) {
     const card = document.createElement('section');
     byId('teams').append(card);
-    line(card, teamNames[team] ?? team, 'h2', team);
-    line(card, price(row.item_value) + ' 装备估值', 'p', 'score');
+    card.className = team;
+    line(card, (teamNames[team] ?? team) + '  /  装备估值', 'h2');
+    line(card, price(row.item_value), 'p', 'score');
     line(card, '估值完整 ' + row.item_coverage.join('/') + ' 成员');
     const teamKda = ['kills', 'deaths', 'assists'].map(key => teamStat(row, key)).join('/');
     line(card, 'K/D/A ' + teamKda + ' · 补刀 ' + teamStat(row, 'creepScore'));
@@ -206,6 +425,8 @@ function render(data) {
   line(byId('active'), '攻击 ' + number(a.attackDamage) + ' · 法强 ' + number(a.abilityPower) +
     ' · 护甲 ' + number(a.armor) + ' · 魔抗 ' + number(a.magicResist));
   byId('delta').textContent = data.delta > 0 ? '+' + number(data.delta) : number(data.delta);
+  byId('delta').className = data.delta > 0 ? 'ORDER' : data.delta < 0 ? 'CHAOS' : '';
+  byId('gap').hidden = Object.keys(data.teams).length !== 2;
   byId('note').textContent = data.price_note + ' · +? 表示数据不完整。估值只计当前装备，不等于总经济。';
   history = data.history;
   draw();
@@ -213,21 +434,7 @@ function render(data) {
     line(byId('events'), [clock(seconds), label, detail].filter(Boolean).join(' · '));
   }
   if (!data.events.length) line(byId('events'), '暂无可显示事件');
-  const roster = byId('roster');
-  for (const group of Array.from(roster.tBodies)) group.remove();
-  const groups = new Map();
-  for (const row of data.players) {
-    if (!groups.has(row.team)) {
-      const group = document.createElement('tbody');
-      group.setAttribute('aria-label', teamNames[row.team] ?? row.team);
-      groups.set(row.team, group);
-    }
-    const entry = groups.get(row.team).insertRow();
-    line(entry, row.champion, 'th', row.team);
-    entry.firstChild.scope = 'row';
-    for (const value of [number(row.level), kda(row), number(row.creepScore), price(row.item_value)]) {
-      line(entry, value, 'td');
-    }
+  for (const row of players) {
     const card = document.createElement('section');
     byId('players').append(card);
     line(card, row.champion + ' · ' + (teamNames[row.team] ?? row.team), 'h2', row.team);
@@ -237,11 +444,54 @@ function render(data) {
     line(card, '装备 ' + number(row.item_count) + ' 件 · 估值 ' + price(row.item_value));
     line(card, row.items, 'small');
   }
-  for (const team of ['ORDER', 'CHAOS']) {
-    if (groups.has(team)) roster.append(groups.get(team));
-    groups.delete(team);
-  }
-  for (const group of groups.values()) roster.append(group);
+}
+
+function renderRoster() {
+  const roster = byId('roster');
+  for (const group of Array.from(roster.tBodies)) group.remove();
+  const value = row => sortKey === 'item_value'
+    ? (row.item_value?.[1] ? null : row.item_value?.[0]) : row.creepScore;
+  const ranked = sortKey !== 'team';
+  const rows = ranked ? [...players].sort((a,b) => (value(b) ?? -1) - (value(a) ?? -1)) : players;
+  const groups = new Map();
+  let rank;
+  rows.forEach((row,i) => {
+    const key = ranked ? '排名' : row.team;
+    if (!groups.has(key)) {
+      const group = roster.createTBody();
+      group.setAttribute('aria-label', teamNames[key] ?? key);
+      groups.set(key, group);
+    }
+    const entry = groups.get(key).insertRow();
+    const name = line(entry, '', 'th', row.team);
+    name.scope = 'row';
+    if (ranked) {
+      if (!i || value(row) !== value(rows[i-1])) rank = i+1;
+      line(name, value(row) == null ? '–' : rank, 'small');
+    }
+    name.append(row.champion);
+    line(entry, number(row.level), 'td');
+    const stats = line(entry.insertCell(), '', 'span', 'kda');
+    for (const key of ['kills','deaths','assists']) {
+      if (stats.childElementCount) line(stats, '/', 'i');
+      line(stats, number(row[key]), 'span');
+    }
+    line(entry, number(row.creepScore), 'td');
+    line(entry, price(row.item_value), 'td');
+  });
+}
+for (const button of document.querySelectorAll('[data-sort]')) {
+  button.onclick = () => {
+    sortKey = button.dataset.sort;
+    for (const other of document.querySelectorAll('[data-sort]')) {
+      other.setAttribute('aria-pressed', String(other === button));
+    }
+    byId('roster').className = 'roster ' + sortKey;
+    renderRoster();
+  };
+}
+if (matchMedia('(min-width: 900px)').matches) {
+  byId('recent').open = true;
 }
 
 const stateNames = {recording:'采集中', completed:'已收到结束事件', interrupted:'中断'};
@@ -260,128 +510,104 @@ function options(select, entries) {
   if (entries.some(([id]) => id === selected)) select.value = selected;
 }
 
+let matches = [], pending = false;
+const durations = new Map();
+const positions = new Map();
+const selections = new Map();
+function updateMatches() {
+  options(byId('replay'), matches.map(match => {
+    const date = new Date(match.recorded_at).toLocaleString('zh-CN',{hour12:false});
+    const status = match.status === 'completed' ? '已结束' : stateNames[match.status];
+    const duration = durations.get(match.id);
+    return [match.id, [date, status, duration].filter(Boolean).join(' · ')];
+  }));
+}
+
 function renderTrend(data) {
-  const same = trend?.match?.id === data?.match?.id;
-  trend = data;
-  const entries = Object.entries(data?.heroes ?? {}).map(([id, [team, champion]]) =>
-    [id, (teamNames[team] ?? team) + ' · ' + champion + ' #' + id]);
-  if (!same) byId('hero').value = '';
-  options(byId('hero'), [['', '队伍'], ...entries]);
   const match = data?.match;
   const points = data?.points ?? [];
+  const key = tab + match?.id;
+  if (trendKey !== key) cursors.delete('series-chart');
+  const changed = trend !== data;
+  const previous = trend;
+  trend = data;
+  trendKey = key;
+  const entries = Object.entries(data?.heroes ?? {}).map(([id, [team, champion]]) =>
+    [id, (teamNames[team] ?? team) + ' · ' + champion + ' #' + id]);
+  const hero = byId('hero');
+  options(hero, [['', '队伍'], ...entries]);
+  hero.value = selections.get(key) ?? '';
+  if (hero.selectedIndex < 0) hero.value = '';
   const messages = match ? [stateNames[match.status]] : ['暂无记录'];
-  if (points.length) messages.push(clock(points[0][0]) + '–' + clock(points.at(-1)[0]));
+  if (points.length) {
+    messages.push(clock(points[0][0]) + '–' + clock(points.at(-1)[0]));
+    if (tab === 'history') {
+      const duration = '采样跨度 ' + clock(points.at(-1)[0]-points[0][0]);
+      messages.push(duration);
+      durations.set(match.id,'跨度 ' + clock(points.at(-1)[0]-points[0][0]));
+      updateMatches();
+    }
+  }
   if (data?.disconnected && match?.status === 'recording') messages.push('暂缺数据');
   if (data?.storage_error) messages.push('历史存储不可用');
   byId('range').textContent = messages.join(' · ');
   byId('replay-details').hidden = tab !== 'history' || !match;
-  if (tab === 'history' && data !== renderedReplay) {
-    renderedReplay = data;
+  if (tab === 'history' && changed && match) {
     const slider = byId('sample-index');
-    slider.max = Math.max(0, (data?.details?.length ?? 0) - 1);
-    if (!same) slider.value = slider.max;
-    slider.disabled = !data?.details?.length;
-    renderSample();
+    slider.max = Math.max(0, points.length - 1);
+    slider.disabled = !points.length;
     const events = byId('replay-events');
+    const sameEvents = previous?.details && previous.match.id === match.id &&
+      JSON.stringify(previous.events) === JSON.stringify(data.events);
+    if (sameEvents && positions.has(match.id) &&
+        points[Number(slider.value)]?.[0] === positions.get(match.id)) {
+      drawTrend();
+      return;
+    }
     events.replaceChildren();
-    for (const [seconds, label, detail] of data?.events ?? []) {
-      line(events, [clock(seconds), label, detail].filter(Boolean).join(' · '));
+    for (const [seconds, label, detail] of data.events) {
+      const button = line(events, [clock(seconds), label, detail].filter(Boolean).join(' · '), 'button');
+      button.onclick = () => seek(nearest(trend.points,seconds));
     }
     if (!events.childElementCount) line(events, '采集时段内暂无关键事件');
-  }
-  drawTrend();
+    seek(points.length ? nearest(points,positions.get(match.id) ?? points.at(-1)[0]) : 0);
+  } else drawTrend();
 }
 
-function renderSample() {
-  const sample = trend?.details?.[Number(byId('sample-index').value)];
+function seek(index) {
+  byId('sample-index').value = index;
+  const sample = trend.details[index];
   const list = byId('sample-players');
   list.replaceChildren();
   byId('sample-time').textContent = clock(sample?.[0]);
   if (!sample) {
     line(list, '该记录没有采样详情');
+    drawTrend();
     return;
   }
+  positions.set(trend.match.id,sample[0]);
+  cursors.set('series-chart',sample[0]);
+  drawTrend();
   for (const [id, [level, items]] of Object.entries(sample[1])) {
     const [team, champion] = trend.heroes[id];
-    line(list, (teamNames[team] ?? team) + ' · ' + champion + ' #' + id +
-      ' · 等级 ' + number(level) + ' · ' + items);
+    const row = line(list, '');
+    line(row, champion + ' #' + id, 'strong', team);
+    row.append(' · 等级 ' + number(level) + ' · ' + items);
   }
-}
-
-function drawTrend() {
-  const canvas = byId('series-chart');
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = w * ratio;
-  canvas.height = h * ratio;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(ratio, ratio);
-  ctx.font = '12px system-ui';
-  const hero = byId('hero').value;
-  const keys = hero ? [hero] : ['ORDER', 'CHAOS'];
-  const colors = {ORDER:'#80c9ff', CHAOS:'#ffa0a8'};
-  const metric = byId('metric').selectedIndex;
-  const points = trend?.points ?? [];
-  const legend = byId('legend');
-  legend.replaceChildren();
-  for (const key of keys) {
-    const team = hero ? trend.heroes[hero][0] : key;
-    line(legend, hero ? byId('hero').selectedOptions[0].textContent : teamNames[key], 'span', team);
-    legend.append(' ');
-  }
-  let max = 0;
-  let hasValue = false;
-  for (const [, , series] of points) {
-    for (const key of keys) {
-      const value = series[key]?.[metric];
-      if (value == null) continue;
-      max = Math.max(max, value);
-      hasValue = true;
-    }
-  }
-  ctx.fillStyle = '#aab7c7';
-  if (!hasValue) {
-    ctx.fillText('该指标暂无完整数据', 8, h / 2);
-    return;
-  }
-  max = Math.max(1, max);
-  const start = points[0][0], end = points.at(-1)[0];
-  const top = 27, bottom = h - 40, right = w - 9;
-  const left = Math.max(38, ctx.measureText(number(max)).width + 8);
-  const x = seconds => left + (right - left) * (seconds - start) / Math.max(1, end - start);
-  const y = value => bottom - (bottom - top) * value / max;
-  ctx.fillText(byId('metric').selectedOptions[0].text, 2, 13);
-  for (const value of [0, max / 2, max]) {
-    ctx.fillText(number(value), 2, y(value) + 4);
-    ctx.fillRect(left, y(value), right - left, 0.4);
-  }
-  ctx.fillText(clock(start), left, h - 22);
-  if (end !== start) ctx.fillText(clock(end), right - ctx.measureText(clock(end)).width, h - 22);
-  ctx.fillText('对局时间（分:秒）', left, h - 5);
-  for (const key of keys) {
-    ctx.fillStyle = ctx.strokeStyle = colors[hero ? trend.heroes[hero][0] : key] ?? '#e5ecf5';
-    ctx.lineWidth = 1.6;
-    let previous;
-    for (const [seconds, gap, series] of points) {
-      const value = series[key]?.[metric];
-      if (value == null) {
-        previous = null;
-        continue;
-      }
-      const point = [x(seconds), y(value)];
-      if (previous && !gap) {
-        ctx.beginPath();
-        ctx.moveTo(...previous);
-        ctx.lineTo(...point);
-        ctx.stroke();
-      } else {
-        ctx.fillRect(point[0] - 2, point[1] - 2, 4, 4);
-      }
-      previous = point;
+  const events = byId('replay-events');
+  let active = trend.events.length - 1;
+  while (active >= 0 && nearest(trend.points,trend.events[active][0]) > index) active--;
+  events.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const button = events.children[active];
+  if (button) {
+    button.setAttribute('aria-current','true');
+    const offset = button.getBoundingClientRect().top - events.getBoundingClientRect().top;
+    if (offset < 0 || offset + button.offsetHeight > events.clientHeight) {
+      events.scrollTop += offset - events.clientHeight/2;
     }
   }
 }
+byId('hero').addEventListener('change', () => selections.set(trendKey, byId('hero').value));
 
 async function api(path) {
   const headers = token ? {Authorization:'Bearer ' + token} : {};
@@ -393,7 +619,8 @@ async function api(path) {
 }
 
 async function refresh() {
-  if (refreshing) return;
+  if (refreshing) { pending = true; return; }
+  pending = false;
   refreshing = true;
   clearTimeout(timer);
   const view = tab;
@@ -403,22 +630,26 @@ async function refresh() {
     if (tab !== view) return;
     byId('login').hidden = true;
     byId('views').hidden = false;
-    byId('trends').hidden = view === 'report';
+    if (view === 'report') byId('trends').hidden = true;
     if (view === 'report') {
       render(data);
     } else {
+      byId('status').className = '';
       byId('status').textContent = view === 'trends' ? '实时趋势' : '历史复盘';
       byId('report').hidden = true;
       byId('replay-picker').hidden = view !== 'history';
       if (view === 'history') {
-        const entries = (data.matches ?? []).map(match => [match.id,
-          new Date(match.recorded_at).toLocaleString('zh-CN') + ' · ' + stateNames[match.status]]);
-        options(byId('replay'), entries);
+        matches = data.matches ?? [];
+        updateMatches();
         const id = byId('replay').value;
         const archived = trend?.details && trend.match.id === id && trend.match.status === 'completed';
         const replay = archived ? trend : id ? await api('/api/history/' + id) : data;
-        if (tab === view && byId('replay').value === id) renderTrend(replay);
+        if (tab === view && byId('replay').value === id) {
+          byId('trends').hidden = false;
+          renderTrend(replay);
+        }
       } else {
+        byId('trends').hidden = false;
         renderTrend(data);
       }
     }
@@ -432,14 +663,16 @@ async function refresh() {
       byId('login').hidden = false;
       return;
     }
+    byId('status').className = '';
     byId('status').textContent = '服务断开 · 正在重试';
   } finally {
     refreshing = false;
-    if (byId('login').hidden) timer = window.setTimeout(refresh, tab === view ? 2000 : 0);
+    if (byId('login').hidden) timer = window.setTimeout(refresh, !pending && tab === view ? 2000 : 0);
   }
 }
 for (const button of byId('views').querySelectorAll('button')) {
   button.addEventListener('click', () => {
+    if (tab === button.dataset.view) return;
     tab = button.dataset.view;
     for (const other of byId('views').querySelectorAll('button')) {
       other.setAttribute('aria-pressed', String(other === button));
@@ -449,12 +682,12 @@ for (const button of byId('views').querySelectorAll('button')) {
   });
 }
 byId('replay').addEventListener('change', () => {
-  renderTrend(null);
+  byId('trends').hidden = true;
   refresh();
 });
 byId('metric').addEventListener('change', drawTrend);
 byId('hero').addEventListener('change', drawTrend);
-byId('sample-index').addEventListener('input', renderSample);
+byId('sample-index').addEventListener('input', () => seek(Number(byId('sample-index').value)));
 byId('login').addEventListener('submit', async event => {
   event.preventDefault();
   clearTimeout(timer);
