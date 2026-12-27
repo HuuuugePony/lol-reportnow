@@ -35,4 +35,11 @@ python lol_panel.py --lan
 
 本项目是非官方个人工具，与 Riot Games 无隶属关系或官方背书。
 
-测试：`python -m unittest -v`
+## 项目目录
+
+- 根目录保留战报入口 `lol_panel.py`、自动启动入口 `panel_watcher.py` 和 Windows 设置入口 `panel_settings.pyw`。
+- `pengu/phone-report/` 存放插件源码，`docs/` 存放使用文档，`tests/` 存放模拟测试。
+
+v1.5.2 的 Pengu 插件附件名为 `phone-report-v1.5.2.zip`。解压后按[详细使用说明](docs/USAGE.md#pengu-手机战报自动启动windows)安装，插件仍需配合本项目的 Python 脚本运行。
+
+在项目根目录运行模拟测试 `python -m unittest -v`。

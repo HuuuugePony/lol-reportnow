@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from panel_web import Report, make_server
-from test_panel import CATALOGUE, GAME
+from tests.test_panel import CATALOGUE, GAME
 
 
 class HistoryTests(unittest.TestCase):

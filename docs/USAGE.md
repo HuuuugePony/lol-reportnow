@@ -1,4 +1,4 @@
-# lol-reportnow · 详细使用说明 (1.5.1)
+# lol-reportnow · 详细使用说明 (1.5.2)
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -42,6 +42,8 @@ JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /ap
 
 ## Pengu 手机战报自动启动（Windows）
 
+也可解压发布附件 `phone-report-v1.5.2.zip`，使用其中的 `phone-report` 文件夹完成第 1 步。附件包含插件源码，后台与设置仍使用项目根目录的 Python 脚本。
+
 1. 将项目的 `pengu/phone-report` 文件夹复制到 Pengu 的 `plugins` 目录。升级已有插件时只替换 `index.js`，保留 `settings.json`。下次正常打开客户端后，Pengu 1.2.0 及以上可在设置中选「手机战报」。Pengu 1.1.6 可按 Ctrl+K 搜索「手机战报 · 查看状态和地址」，设置使用同名 Windows 面板。
 2. Windows 面板可通过 `pythonw.exe panel_settings.pyw --plugin-dir "C:\你的Pengu目录\plugins\phone-report"` 打开，可为它创建「手机战报设置」开始菜单快捷方式。面板集中显示状态、手机 URL、自动启动、访问方式和端口。新安装默认关闭自动启动，默认访问方式为仅本机。切换访问方式或端口会重启自动战报，已登录手机需要重新连接。每次启动 PIN 模式时，电脑上的独立窗口显示新的四位 PIN。
 3. 后台命令为 `python panel_watcher.py --plugin-dir "C:\你的Pengu目录\plugins\phone-report"`。只有明确传入 `--lan --no-pin` 才允许免登录。此时同一网络的任何设备都可读取战报、趋势和历史，请仅在可信局域网使用。旧设置缺少访问方式或端口时继续沿用启动参数。多网卡可通过 `--lan --bind 192.168.1.23` 指定电脑的私有 IPv4 地址，也可传 `--port` 或 `--patch`。
@@ -61,4 +63,4 @@ JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /ap
 - 数据自动存到本地项目的 `data/history.sqlite3`，最多保留最近创建的 50 段，每段最近 3600 点及最多 1000 条关键事件。存储不可用时实时趋势仍可查看，网页会提示。历史目录已从 Git 排除。
 - 只读接口为 `GET /api/trends`、`GET /api/history` 和 `GET /api/history/<id>`。详情 ID 使用列表给出的 32 位十六进制编号。三个接口沿用战报的 PIN 和会话令牌，并只提供图表需要的公开数据。
 
-模拟测试运行 `python -m unittest -v`。
+模拟测试位于 `tests/`。在项目根目录运行 `python -m unittest -v`。

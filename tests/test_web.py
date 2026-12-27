@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from panel_web import Report, bind_address, make_server, valid_pin
-from test_panel import CATALOGUE, GAME
+from tests.test_panel import CATALOGUE, GAME
 
 
 class WebTests(unittest.TestCase):
