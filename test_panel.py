@@ -42,6 +42,7 @@ class MatchTests(unittest.TestCase):
         self.game["allPlayers"][0]["items"].append({"itemID": 999, "displayName": "未知"})
         view = self.project()
         self.assertEqual(view["teams"]["ORDER"]["item_value"], (700, 1))
+        self.assertEqual(view["teams"]["ORDER"]["item_coverage"], (0, 1))
         self.assertIsNone(view["delta"])
         self.game["allPlayers"][0]["items"].pop()
         self.game["allPlayers"][1]["team"] = "OTHER"
@@ -76,6 +77,29 @@ class MatchTests(unittest.TestCase):
                          ("测试装备 ×2", 1, (700, 0)))
         self.assertEqual(inventory(["101", 101, "0", None, {"unrelated": 1}], CATALOGUE),
                          ("测试装备、测试装备、未知装备、未知装备", None, (700, 2)))
+
+    def test_team_estimate_with_missing_practice_member(self):
+        vayne = self.game["allPlayers"][1]
+        vayne.update(championName="薇恩", items=[101])
+        self.game["allPlayers"].append({"team": "CHAOS", "championName": "训练假人"})
+        partial = self.project()
+        self.assertEqual(partial["teams"]["CHAOS"]["item_value"], (350, 1))
+        self.assertEqual(partial["teams"]["CHAOS"]["item_coverage"], (1, 2))
+        self.assertIsNone(partial["delta"])
+        self.assertEqual(partial["history"], [(120, None)])
+
+        del vayne["items"]
+        missing = self.project()
+        self.assertIsNone(missing["teams"]["CHAOS"]["item_value"])
+        self.assertEqual(missing["teams"]["CHAOS"]["item_coverage"], (0, 2))
+
+        vayne["items"] = []
+        self.assertEqual(self.project()["teams"]["CHAOS"]["item_value"], (0, 1))
+        self.game["allPlayers"][2]["items"] = []
+        complete = self.project()
+        self.assertEqual(complete["teams"]["CHAOS"]["item_value"], (0, 0))
+        self.assertEqual(complete["teams"]["CHAOS"]["item_coverage"], (2, 2))
+        self.assertEqual(complete["delta"], 700)
 
     def test_malformed_catalogue(self):
         self.assertIsNone(inventory([101], [CATALOGUE])[2])

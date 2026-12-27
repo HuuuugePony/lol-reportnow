@@ -76,6 +76,18 @@ class WebTests(unittest.TestCase):
                     self.assertNotIn("Private#", repr(view))
                     self.assertNotIn("allPlayers", view)
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
+                game["allPlayers"][1].update(championName="薇恩", items=[101])
+                game["allPlayers"].append({"team": "CHAOS", "championName": "训练假人"})
+                report.publish(("game", game))
+                with get("/api/report", headers=auth) as response:
+                    partial = json.load(response)
+                    self.assertEqual(partial["teams"]["CHAOS"]["item_value"], [350, 1])
+                    self.assertEqual(partial["teams"]["CHAOS"]["item_coverage"], [1, 2])
+                    self.assertIsNone(partial["delta"])
+                    self.assertIsNone(partial["history"][-1][1])
+                report.publish(("game", None))
+                with get("/api/report", headers=auth) as response:
+                    self.assertEqual(json.load(response), {"connected": False})
                 now.return_value = 131
                 with login(pin) as response:
                     self.assertEqual(response.status, 200)

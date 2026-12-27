@@ -147,9 +147,12 @@ class Match:
         for team, members in groups.items():
             summary = {key: complete_sum(row[key] for row in members) for key in SCORES}
             levels = complete_sum(row["level"] for row in members)
-            values = [row["item_value"] for row in members]
+            values = [row["item_value"] for row in members if row["item_value"] is not None]
+            missing = len(members) - len(values)
             summary["level"] = round(levels / len(members), 1) if levels is not None else None
-            summary["item_value"] = tuple(map(sum, zip(*values))) if None not in values else None
+            summary["item_value"] = (sum(total for total, _ in values),
+                                     missing + sum(unknown for _, unknown in values)) if values else None
+            summary["item_coverage"] = (sum(unknown == 0 for _, unknown in values), len(members))
             summaries[team] = summary
 
         delta = None

@@ -153,6 +153,7 @@ function render(data) {
     byId('teams').append(card);
     line(card, teamNames[team] ?? team, 'h2', team);
     line(card, price(row.item_value) + ' 装备估值', 'p', 'score');
+    line(card, '估值完整 ' + row.item_coverage.join('/') + ' 成员');
     line(card, 'K/D/A ' + kda(row) + ' · 补刀 ' + number(row.creepScore));
     line(card, '平均等级 ' + number(row.level) + ' · 视野 ' + number(row.wardScore));
   }
@@ -162,7 +163,7 @@ function render(data) {
   line(byId('active'), '攻击 ' + number(a.attackDamage) + ' · 法强 ' + number(a.abilityPower) +
     ' · 护甲 ' + number(a.armor) + ' · 魔抗 ' + number(a.magicResist));
   byId('delta').textContent = data.delta > 0 ? '+' + number(data.delta) : number(data.delta);
-  byId('note').textContent = data.price_note + ' · +? 表示部分价格未知。估值只计当前装备，不等于总经济。';
+  byId('note').textContent = data.price_note + ' · +? 表示估值不完整。估值只计当前装备，不等于总经济。';
   history = data.history;
   draw();
   for (const [seconds, label, detail] of data.events) {

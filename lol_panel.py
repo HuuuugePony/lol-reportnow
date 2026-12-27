@@ -16,7 +16,7 @@ from panel_data import Match, TEAMS, fmt, timestamp, value_text
 from urllib.request import (HTTPRedirectHandler, HTTPSHandler, ProxyHandler,
                             Request, build_opener, urlopen)
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 LOCAL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 DD = "https://ddragon.leagueoflegends.com"
 BG, CARD, TEXT, MUTED = "#101620", "#1b2532", "#e5ecf5", "#9aa8b9"
@@ -196,7 +196,9 @@ def main(patch=None):
             summary = view["teams"].get(team, {})
             value.config(text=value_text(summary.get("item_value")))
             kda = " / ".join(fmt(summary.get(k)) for k in ("kills", "deaths", "assists"))
-            details.config(text=f"K/D/A  {kda}   补刀 {fmt(summary.get('creepScore'))}\n"
+            complete, members = summary.get("item_coverage", (0, 0))
+            coverage = f"估值完整 {complete}/{members} 成员\n" if members else ""
+            details.config(text=coverage + f"K/D/A  {kda}   补刀 {fmt(summary.get('creepScore'))}\n"
                                 f"平均等级 {fmt(summary.get('level'))}   视野 {fmt(summary.get('wardScore'))}")
         difference = view["delta"]
         delta.config(text="—" if difference is None else f"{difference:+,}")
@@ -221,7 +223,7 @@ def main(patch=None):
         history = view["history"]
         draw_chart(chart, history)
         status.config(text=f"● 已连接  ·  {timestamp(view['seconds'])}", fg="#8ee4af")
-        foot.config(text=view["price_note"] + " · +? 表示部分价格未知\n"
+        foot.config(text=view["price_note"] + " · +? 表示估值不完整\n"
                          "装备估值仅计当前持有装备，与真实总经济有别。")
 
     def update():
