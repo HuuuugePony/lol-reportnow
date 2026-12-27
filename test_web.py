@@ -83,6 +83,12 @@ class WebTests(unittest.TestCase):
                     partial = json.load(response)
                     self.assertEqual(partial["teams"]["CHAOS"]["item_value"], [350, 1])
                     self.assertEqual(partial["teams"]["CHAOS"]["item_coverage"], [1, 2])
+                    red = partial["teams"]["CHAOS"]
+                    self.assertEqual(red["creepScore"], 25)
+                    self.assertIsNone(red["kills"])
+                    self.assertEqual(red["stat_coverage"]["creepScore"], [1, 2])
+                    self.assertEqual(red["stat_coverage"]["kills"], [0, 2])
+                    self.assertEqual(red["stat_coverage"]["level"], [1, 2])
                     self.assertIsNone(partial["delta"])
                     self.assertIsNone(partial["history"][-1][1])
                 report.publish(("game", None))

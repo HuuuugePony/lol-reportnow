@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from panel_data import Match, inventory
+from panel_data import Match, inventory, team_stat_text
 
 CATALOGUE = {"101": {"name": "测试装备", "gold": {"total": 350}}}
 GAME = {
@@ -32,6 +32,8 @@ class MatchTests(unittest.TestCase):
         view = self.project()
         self.assertEqual(view["delta"], 700)
         self.assertEqual(view["teams"]["ORDER"]["wardScore"], 2)
+        self.assertEqual(team_stat_text(view["teams"]["ORDER"], "assists"), "0")
+        self.assertEqual(team_stat_text(view["teams"]["ORDER"], "level"), "3 (1/1)")
         self.assertIsNone(view["teams"]["CHAOS"]["kills"])
         self.assertEqual(view["players"][0]["cs_per_min"], 10)
         self.assertEqual(view["active"]["currentHealth"], 0)
@@ -80,25 +82,41 @@ class MatchTests(unittest.TestCase):
 
     def test_team_estimate_with_missing_practice_member(self):
         vayne = self.game["allPlayers"][1]
-        vayne.update(championName="薇恩", items=[101])
-        self.game["allPlayers"].append({"team": "CHAOS", "championName": "训练假人"})
+        vayne.update(championName="薇恩", items=[101], scores={
+            "kills": 3, "deaths": 0, "creepScore": 25, "wardScore": 0,
+        })
+        self.game["allPlayers"].extend([
+            {"team": "CHAOS", "championName": "红方队友", "level": 7, "items": [],
+             "scores": {"kills": 2, "creepScore": 15}},
+            {"team": "CHAOS", "championName": "训练假人"},
+        ])
         partial = self.project()
-        self.assertEqual(partial["teams"]["CHAOS"]["item_value"], (350, 1))
-        self.assertEqual(partial["teams"]["CHAOS"]["item_coverage"], (1, 2))
+        red = partial["teams"]["CHAOS"]
+        self.assertEqual(red["item_value"], (350, 1))
+        self.assertEqual(red["item_coverage"], (2, 3))
+        self.assertEqual(red["stat_coverage"], {
+            "kills": (2, 3), "deaths": (1, 3), "assists": (0, 3),
+            "creepScore": (2, 3), "wardScore": (1, 3), "level": (2, 3),
+        })
+        expected = {"kills": "5+?", "deaths": "0+?", "assists": "—",
+                    "creepScore": "40+?", "wardScore": "0+?", "level": "5.5 (2/3)"}
+        self.assertEqual({key: team_stat_text(red, key) for key in expected}, expected)
         self.assertIsNone(partial["delta"])
         self.assertEqual(partial["history"], [(120, None)])
 
         del vayne["items"]
+        del self.game["allPlayers"][2]["items"]
         missing = self.project()
         self.assertIsNone(missing["teams"]["CHAOS"]["item_value"])
-        self.assertEqual(missing["teams"]["CHAOS"]["item_coverage"], (0, 2))
+        self.assertEqual(missing["teams"]["CHAOS"]["item_coverage"], (0, 3))
 
         vayne["items"] = []
-        self.assertEqual(self.project()["teams"]["CHAOS"]["item_value"], (0, 1))
+        self.assertEqual(self.project()["teams"]["CHAOS"]["item_value"], (0, 2))
         self.game["allPlayers"][2]["items"] = []
+        self.game["allPlayers"][3]["items"] = []
         complete = self.project()
         self.assertEqual(complete["teams"]["CHAOS"]["item_value"], (0, 0))
-        self.assertEqual(complete["teams"]["CHAOS"]["item_coverage"], (2, 2))
+        self.assertEqual(complete["teams"]["CHAOS"]["item_coverage"], (3, 3))
         self.assertEqual(complete["delta"], 700)
 
     def test_malformed_catalogue(self):

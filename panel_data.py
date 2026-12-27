@@ -72,9 +72,12 @@ def value_text(value):
     return fmt(total) + ("+?" if unknown else "")
 
 
-def complete_sum(values):
-    values = list(values)
-    return sum(values) if values and None not in values else None
+def team_stat_text(summary, key):
+    value = summary.get(key)
+    known, members = summary.get("stat_coverage", {}).get(key, (0, 0))
+    if key == "level" and members:
+        return f"{fmt(value)} ({known}/{members})"
+    return fmt(value) + ("+?" if 0 < known < members else "")
 
 
 class Match:
@@ -145,11 +148,16 @@ class Match:
 
         summaries = {}
         for team, members in groups.items():
-            summary = {key: complete_sum(row[key] for row in members) for key in SCORES}
-            levels = complete_sum(row["level"] for row in members)
+            summary, stat_coverage = {}, {}
+            for key in (*SCORES, "level"):
+                known = [row[key] for row in members if row[key] is not None]
+                stat_coverage[key] = (len(known), len(members))
+                summary[key] = sum(known) if known else None
+                if key == "level" and known:
+                    summary[key] = round(summary[key] / len(known), 1)
+            summary["stat_coverage"] = stat_coverage
             values = [row["item_value"] for row in members if row["item_value"] is not None]
             missing = len(members) - len(values)
-            summary["level"] = round(levels / len(members), 1) if levels is not None else None
             summary["item_value"] = (sum(total for total, _ in values),
                                      missing + sum(unknown for _, unknown in values)) if values else None
             summary["item_coverage"] = (sum(unknown == 0 for _, unknown in values), len(members))

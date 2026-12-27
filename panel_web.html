@@ -82,6 +82,12 @@ const clock = value => value == null ? '—' :
 const price = value => value ? number(value[0]) + (value[1] ? '+?' : '') : '—';
 const teamNames = {ORDER:'蓝方', CHAOS:'红方'};
 const kda = row => [row.kills, row.deaths, row.assists].map(number).join(' / ');
+function teamStat(row, key) {
+  const [known, members] = row.stat_coverage?.[key] ?? [0, 0];
+  const value = number(row[key]);
+  if (key === 'level' && members) return value + ' (' + known + '/' + members + ')';
+  return value + (known > 0 && known < members ? '+?' : '');
+}
 let token = '';
 let timer;
 let history = [];
@@ -154,8 +160,9 @@ function render(data) {
     line(card, teamNames[team] ?? team, 'h2', team);
     line(card, price(row.item_value) + ' 装备估值', 'p', 'score');
     line(card, '估值完整 ' + row.item_coverage.join('/') + ' 成员');
-    line(card, 'K/D/A ' + kda(row) + ' · 补刀 ' + number(row.creepScore));
-    line(card, '平均等级 ' + number(row.level) + ' · 视野 ' + number(row.wardScore));
+    const teamKda = ['kills', 'deaths', 'assists'].map(key => teamStat(row, key)).join('/');
+    line(card, 'K/D/A ' + teamKda + ' · 补刀 ' + teamStat(row, 'creepScore'));
+    line(card, '平均等级 ' + teamStat(row, 'level') + ' · 视野 ' + teamStat(row, 'wardScore'));
   }
   const a = data.active;
   line(byId('active'), '金币 ' + number(a.currentGold) + ' · 生命 ' + number(a.currentHealth) +
@@ -163,7 +170,7 @@ function render(data) {
   line(byId('active'), '攻击 ' + number(a.attackDamage) + ' · 法强 ' + number(a.abilityPower) +
     ' · 护甲 ' + number(a.armor) + ' · 魔抗 ' + number(a.magicResist));
   byId('delta').textContent = data.delta > 0 ? '+' + number(data.delta) : number(data.delta);
-  byId('note').textContent = data.price_note + ' · +? 表示估值不完整。估值只计当前装备，不等于总经济。';
+  byId('note').textContent = data.price_note + ' · +? 表示数据不完整。估值只计当前装备，不等于总经济。';
   history = data.history;
   draw();
   for (const [seconds, label, detail] of data.events) {
