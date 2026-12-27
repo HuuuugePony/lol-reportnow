@@ -88,6 +88,7 @@ class Match:
         self.roster = None
         self.ended = False
         self.catalogue_key = None
+        self.history_events = []
 
     def report(self, data, catalogue, version, explicit_patch):
         if data is None:
@@ -178,7 +179,7 @@ class Match:
         own.update(currentGold=number(active.get("currentGold")),
                    resourceType=champion_stats.get("resourceType") or "资源")
 
-        timeline = []
+        timeline, history_events = [], []
         for event in events:
             spec = EVENTS.get(event.get("EventName"))
             if spec:
@@ -187,8 +188,15 @@ class Match:
                     details = [heroes.get(event.get(field), "未知英雄") for field in fields]
                 else:
                     details = [str(event[field]) for field in fields if event.get(field)]
-                timeline.append([number(event.get("EventTime")), label, " → ".join(details)])
+                entry = [number(event.get("EventTime")), label, " → ".join(details)]
+                timeline.append(entry)
+                event_id = event.get("EventID")
+                # Used only in memory to recognize the same event as roster visibility changes.
+                key = event_id if type(event_id) is int else (
+                    entry[0], event["EventName"], tuple(str(event.get(field)) for field in fields))
+                history_events.append((key, tuple(entry)))
         timeline.sort(key=lambda event: event[0] if event[0] is not None else -1, reverse=True)
+        self.history_events = history_events
 
         catalogue_key = version if catalogue else None
         if ((seconds is not None and self.seconds is not None and seconds < self.seconds)

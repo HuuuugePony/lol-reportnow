@@ -15,7 +15,7 @@ small,#status,#note { color:#aab7c7 }
 section,form { background:#1b2532; padding:14px; border-radius:10px; margin-bottom:10px }
 form { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 [hidden] { display:none !important }
-input,button { font:inherit; padding:9px; border:1px solid #52667d; border-radius:6px }
+input,button,select { font:inherit; padding:9px; border:1px solid #52667d; border-radius:6px }
 input { min-width:0; flex:1 }
 button { background:#344b66 }
 .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
@@ -25,6 +25,11 @@ button { background:#344b66 }
 .CHAOS { color:#ffa0a8 }
 .score { font-size:1.3rem; font-variant-numeric:tabular-nums }
 canvas { display:block; width:100%; height:150px }
+nav,.filters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px }
+button[aria-pressed="true"] { background:#235990 }
+.filters label { display:flex; align-items:center; gap:4px; flex-wrap:wrap }
+.filters select { max-width:100% }
+#series-chart { height:250px }
 details { background:#1b2532; border-radius:8px; margin-bottom:5px; padding:0 10px }
 summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
 .detail { padding-bottom:8px }
@@ -60,6 +65,11 @@ summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
          minlength="4" maxlength="4" autocomplete="off" required>
   <button type="submit">查看战报</button>
 </form>
+<nav id="views" aria-label="数据视图" hidden>
+  <button type="button" data-view="report" aria-pressed="true">战报</button>
+  <button type="button" data-view="trends" aria-pressed="false">实时趋势</button>
+  <button type="button" data-view="history" aria-pressed="false">历史复盘</button>
+</nav>
 <main id="report" hidden>
   <div class="grid" id="teams"></div>
   <details><summary>装备价值差 · 蓝减红 <strong id="delta"></strong></summary>
@@ -74,6 +84,28 @@ summary { cursor:pointer; padding:8px 0; overflow-wrap:anywhere }
   <details><summary>最近事件</summary><div class="detail" id="events"></div></details>
   <details><summary>选手详情与装备</summary><div class="grid detail" id="players"></div></details>
 </main>
+<section id="trends" aria-label="趋势图与历史复盘" hidden>
+  <div class="filters">
+    <label id="replay-picker" hidden>对局 <select id="replay"></select></label>
+    <label>指标 <select id="metric">
+      <option>装备估值（金币）</option><option>击杀（次）</option><option>死亡（次）</option>
+      <option>助攻（次）</option><option>补刀（刀）</option><option>视野（分）</option>
+    </select></label>
+    <label>对象 <select id="hero"><option value="">队伍</option></select></label>
+  </div>
+  <p id="range" role="status"></p>
+  <p id="legend"></p>
+  <canvas id="series-chart" aria-label="所选指标随对局时间变化"></canvas>
+  <small>记录从采集启动后开始。缺报或断线处留空。装备估值只计当前装备。</small>
+  <div id="replay-details" hidden>
+    <details><summary>采样时刻的英雄等级与装备</summary>
+      <label for="sample-index">对局时间 <output id="sample-time"></output></label>
+      <input id="sample-index" type="range" min="0" max="0" value="0">
+      <div id="sample-players"></div>
+    </details>
+    <details><summary>关键事件</summary><div id="replay-events"></div></details>
+  </div>
+</section>
 <script nonce="__NONCE__">
 const byId = id => document.getElementById(id);
 const number = value => value == null ? '—' : value.toLocaleString('zh-CN', {maximumFractionDigits:1});
@@ -91,6 +123,10 @@ function teamStat(row, key) {
 let token = '';
 let timer;
 let history = [];
+let tab = 'report';
+let trend;
+let refreshing = false;
+let renderedReplay;
 
 function line(parent, text, tag = 'p', className = '') {
   const node = document.createElement(tag);
@@ -208,26 +244,217 @@ function render(data) {
   for (const group of groups.values()) roster.append(group);
 }
 
+const stateNames = {recording:'采集中', completed:'已收到结束事件', interrupted:'中断'};
+function options(select, entries) {
+  if (select.options.length === entries.length &&
+      entries.every(([id, label], i) =>
+        select.options[i].value === id && select.options[i].textContent === label)) return;
+  const selected = select.value;
+  const nodes = entries.map(([id, label]) => {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = label;
+    return option;
+  });
+  select.replaceChildren(...nodes);
+  if (entries.some(([id]) => id === selected)) select.value = selected;
+}
+
+function renderTrend(data) {
+  const same = trend?.match?.id === data?.match?.id;
+  trend = data;
+  const entries = Object.entries(data?.heroes ?? {}).map(([id, [team, champion]]) =>
+    [id, (teamNames[team] ?? team) + ' · ' + champion + ' #' + id]);
+  if (!same) byId('hero').value = '';
+  options(byId('hero'), [['', '队伍'], ...entries]);
+  const match = data?.match;
+  const points = data?.points ?? [];
+  const messages = match ? [stateNames[match.status]] : ['暂无记录'];
+  if (points.length) messages.push(clock(points[0][0]) + '–' + clock(points.at(-1)[0]));
+  if (data?.disconnected && match?.status === 'recording') messages.push('暂缺数据');
+  if (data?.storage_error) messages.push('历史存储不可用');
+  byId('range').textContent = messages.join(' · ');
+  byId('replay-details').hidden = tab !== 'history' || !match;
+  if (tab === 'history' && data !== renderedReplay) {
+    renderedReplay = data;
+    const slider = byId('sample-index');
+    slider.max = Math.max(0, (data?.details?.length ?? 0) - 1);
+    if (!same) slider.value = slider.max;
+    slider.disabled = !data?.details?.length;
+    renderSample();
+    const events = byId('replay-events');
+    events.replaceChildren();
+    for (const [seconds, label, detail] of data?.events ?? []) {
+      line(events, [clock(seconds), label, detail].filter(Boolean).join(' · '));
+    }
+    if (!events.childElementCount) line(events, '采集时段内暂无关键事件');
+  }
+  drawTrend();
+}
+
+function renderSample() {
+  const sample = trend?.details?.[Number(byId('sample-index').value)];
+  const list = byId('sample-players');
+  list.replaceChildren();
+  byId('sample-time').textContent = clock(sample?.[0]);
+  if (!sample) {
+    line(list, '该记录没有采样详情');
+    return;
+  }
+  for (const [id, [level, items]] of Object.entries(sample[1])) {
+    const [team, champion] = trend.heroes[id];
+    line(list, (teamNames[team] ?? team) + ' · ' + champion + ' #' + id +
+      ' · 等级 ' + number(level) + ' · ' + items);
+  }
+}
+
+function drawTrend() {
+  const canvas = byId('series-chart');
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = w * ratio;
+  canvas.height = h * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = '12px system-ui';
+  const hero = byId('hero').value;
+  const keys = hero ? [hero] : ['ORDER', 'CHAOS'];
+  const colors = {ORDER:'#80c9ff', CHAOS:'#ffa0a8'};
+  const metric = byId('metric').selectedIndex;
+  const points = trend?.points ?? [];
+  const legend = byId('legend');
+  legend.replaceChildren();
+  for (const key of keys) {
+    const team = hero ? trend.heroes[hero][0] : key;
+    line(legend, hero ? byId('hero').selectedOptions[0].textContent : teamNames[key], 'span', team);
+    legend.append(' ');
+  }
+  let max = 0;
+  let hasValue = false;
+  for (const [, , series] of points) {
+    for (const key of keys) {
+      const value = series[key]?.[metric];
+      if (value == null) continue;
+      max = Math.max(max, value);
+      hasValue = true;
+    }
+  }
+  ctx.fillStyle = '#aab7c7';
+  if (!hasValue) {
+    ctx.fillText('该指标暂无完整数据', 8, h / 2);
+    return;
+  }
+  max = Math.max(1, max);
+  const start = points[0][0], end = points.at(-1)[0];
+  const top = 27, bottom = h - 40, right = w - 9;
+  const left = Math.max(38, ctx.measureText(number(max)).width + 8);
+  const x = seconds => left + (right - left) * (seconds - start) / Math.max(1, end - start);
+  const y = value => bottom - (bottom - top) * value / max;
+  ctx.fillText(byId('metric').selectedOptions[0].text, 2, 13);
+  for (const value of [0, max / 2, max]) {
+    ctx.fillText(number(value), 2, y(value) + 4);
+    ctx.fillRect(left, y(value), right - left, 0.4);
+  }
+  ctx.fillText(clock(start), left, h - 22);
+  if (end !== start) ctx.fillText(clock(end), right - ctx.measureText(clock(end)).width, h - 22);
+  ctx.fillText('对局时间（分:秒）', left, h - 5);
+  for (const key of keys) {
+    ctx.fillStyle = ctx.strokeStyle = colors[hero ? trend.heroes[hero][0] : key] ?? '#e5ecf5';
+    ctx.lineWidth = 1.6;
+    let previous;
+    for (const [seconds, gap, series] of points) {
+      const value = series[key]?.[metric];
+      if (value == null) {
+        previous = null;
+        continue;
+      }
+      const point = [x(seconds), y(value)];
+      if (previous && !gap) {
+        ctx.beginPath();
+        ctx.moveTo(...previous);
+        ctx.lineTo(...point);
+        ctx.stroke();
+      } else {
+        ctx.fillRect(point[0] - 2, point[1] - 2, 4, 4);
+      }
+      previous = point;
+    }
+  }
+}
+
+async function api(path) {
+  const headers = token ? {Authorization:'Bearer ' + token} : {};
+  const response = await fetch(path, {headers, cache:'no-store'});
+  if (response.status === 401) throw Error('PIN');
+  if (response.status === 404 && path.startsWith('/api/history/')) return null;
+  if (!response.ok) throw Error('HTTP');
+  return response.json();
+}
+
 async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  clearTimeout(timer);
+  const view = tab;
   try {
-    const headers = token ? {Authorization:'Bearer ' + token} : {};
-    const response = await fetch('/api/report', {headers, cache:'no-store'});
-    if (response.status === 401) {
+    const paths = {report:'/api/report', trends:'/api/trends', history:'/api/history'};
+    const data = await api(paths[view]);
+    if (tab !== view) return;
+    byId('login').hidden = true;
+    byId('views').hidden = false;
+    byId('trends').hidden = view === 'report';
+    if (view === 'report') {
+      render(data);
+    } else {
+      byId('status').textContent = view === 'trends' ? '实时趋势' : '历史复盘';
+      byId('report').hidden = true;
+      byId('replay-picker').hidden = view !== 'history';
+      if (view === 'history') {
+        const entries = (data.matches ?? []).map(match => [match.id,
+          new Date(match.recorded_at).toLocaleString('zh-CN') + ' · ' + stateNames[match.status]]);
+        options(byId('replay'), entries);
+        const id = byId('replay').value;
+        const archived = trend?.details && trend.match.id === id && trend.match.status === 'completed';
+        const replay = archived ? trend : id ? await api('/api/history/' + id) : data;
+        if (tab === view && byId('replay').value === id) renderTrend(replay);
+      } else {
+        renderTrend(data);
+      }
+    }
+  } catch (error) {
+    byId('report').hidden = true;
+    byId('trends').hidden = true;
+    if (error.message === 'PIN') {
       byId('status').textContent = '请输入访问 PIN';
       token = '';
-      byId('report').hidden = true;
+      byId('views').hidden = true;
       byId('login').hidden = false;
       return;
     }
-    if (!response.ok) throw Error('HTTP');
-    byId('login').hidden = true;
-    render(await response.json());
-  } catch {
     byId('status').textContent = '服务断开 · 正在重试';
-    byId('report').hidden = true;
+  } finally {
+    refreshing = false;
+    if (byId('login').hidden) timer = window.setTimeout(refresh, tab === view ? 2000 : 0);
   }
-  timer = window.setTimeout(refresh, 2000);
 }
+for (const button of byId('views').querySelectorAll('button')) {
+  button.addEventListener('click', () => {
+    tab = button.dataset.view;
+    for (const other of byId('views').querySelectorAll('button')) {
+      other.setAttribute('aria-pressed', String(other === button));
+    }
+    byId('report').hidden = byId('trends').hidden = true;
+    refresh();
+  });
+}
+byId('replay').addEventListener('change', () => {
+  renderTrend(null);
+  refresh();
+});
+byId('metric').addEventListener('change', drawTrend);
+byId('hero').addEventListener('change', drawTrend);
+byId('sample-index').addEventListener('input', renderSample);
 byId('login').addEventListener('submit', async event => {
   event.preventDefault();
   clearTimeout(timer);
@@ -256,6 +483,7 @@ byId('login').addEventListener('submit', async event => {
   }
 });
 new ResizeObserver(draw).observe(byId('chart'));
+new ResizeObserver(drawTrend).observe(byId('series-chart'));
 refresh();
 </script>
 </body>

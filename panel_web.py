@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address, ip_network
 import json
 from pathlib import Path
+import re
 from secrets import token_urlsafe
 import socket
 import warnings
@@ -12,6 +13,7 @@ from threading import Event, Lock, Thread
 from time import monotonic
 
 from panel_data import Match
+from panel_history import HISTORY_PATH, Trends
 
 PRIVATE_NETWORKS = tuple(map(ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 PAGE = Path(__file__).with_name("panel_web.html").read_text(encoding="utf-8-sig")
@@ -42,7 +44,7 @@ def bind_address(lan, interface):
 
 
 class Report:
-    def __init__(self, patch):
+    def __init__(self, patch, history_path=None):
         self.patch = patch
         self.lock = Lock()
         self.match = Match()
@@ -50,6 +52,9 @@ class Report:
         self.catalogue = {}
         self.version = "正在加载"
         self.view = {"connected": False}
+        self.trends = Trends(history_path) if history_path is not None else None
+        if self.trends:
+            self.trends.initialize()
 
     def publish(self, message):
         kind, payload = message
@@ -59,11 +64,20 @@ class Report:
             else:
                 self.game = payload
             self.view = self.match.report(self.game, self.catalogue, self.version, self.patch)
+            if kind == "game" and self.trends:
+                self.trends.observe(self.game, self.view, self.match.history_events)
 
     def json(self):
         with self.lock:
             view = self.view
         return json.dumps(view, ensure_ascii=False, allow_nan=False).encode()
+
+    def trend_json(self, path, match_id):
+        with self.lock:
+            if self.trends is None:
+                return None
+            view = self.trends.live() if path == "/api/trends" else self.trends.history(match_id)
+            return None if view is None else json.dumps(view, ensure_ascii=False, allow_nan=False).encode()
 
 
 def valid_pin(pin):
@@ -110,18 +124,24 @@ def make_server(address, port, report, pin=None):
             return self.headers.get("Host", "").lower() in allowed
 
         def do_GET(self):
+            replay = re.fullmatch(r"/api/history/([0-9a-f]{32})", self.path)
             if not self.valid_host():
                 self.reply(400, b"Invalid Host")
             elif self.path == "/":
                 nonce = token_urlsafe(18)
                 body = PAGE.replace("__NONCE__", nonce)
                 self.reply(200, body.encode(), "text/html; charset=utf-8", nonce)
-            elif self.path == "/api/report":
+            elif self.path in ("/api/report", "/api/trends", "/api/history") or replay:
                 supplied = self.headers.get("Authorization", "").encode()
                 if expected is not None and not compare_digest(supplied, expected):
                     self.reply(401, b"Session token required")
                 else:
-                    self.reply(200, report.json(), "application/json; charset=utf-8")
+                    body = (report.json() if self.path == "/api/report"
+                            else report.trend_json(self.path, replay[1] if replay else None))
+                    if body is None:
+                        self.reply(404, b"Not found")
+                    else:
+                        self.reply(200, body, "application/json; charset=utf-8")
             else:
                 self.reply(404, b"Not found")
 
@@ -178,12 +198,12 @@ def serve(address, port, patch, lan, poll_game, load_catalogue, *, no_pin=False)
                 raise ValueError("请从支持隐藏输入的终端运行局域网模式") from error
     if pin is not None and not valid_pin(pin):
         raise ValueError("PIN 必须是 4 位 ASCII 数字，可使用前导 0")
-    report = Report(patch)
+    report = Report(patch, HISTORY_PATH)
     stop = Event()
     with make_server(address, port, report, pin) as server:
         print(f"战报地址  http://{address}:{server.server_port}/", flush=True)
         if lan and no_pin:
-            print("免 PIN 模式：同网络任何设备均可读取战报。请勿在公共 Wi-Fi 使用。", flush=True)
+            print("免 PIN 模式：同网络任何设备均可读取战报和历史。请勿在公共 Wi-Fi 使用。", flush=True)
         if lan:
             print("仅在可信局域网使用。按 Ctrl+C 关闭。", flush=True)
         Thread(target=poll_game, args=(stop, report.publish), daemon=True).start()
