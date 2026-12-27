@@ -40,6 +40,25 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(view["events"][0][2], "蓝英雄 → 红英雄")
         self.assertNotIn("Private#", repr(view))
 
+    def test_kill_aliases_require_one_player(self):
+        blue, red = self.game["allPlayers"]
+        blue.update(riotId="HiddenBlue#ONE", summonerName="LegacyBlue")
+        red.pop("riotId")
+        red.update(riotIdGameName="HiddenRed", riotIdTagLine="TWO")
+        event = self.game["events"]["Events"][0]
+        for killer, victim, expected in [
+            ("HiddenBlue", "HiddenRed", "蓝英雄 → 红英雄"),
+            ("LegacyBlue", "HiddenRed#TWO", "蓝英雄 → 红英雄"),
+            ("HiddenBlue#WRONG", "HiddenRed", "未知英雄 → 红英雄"),
+            ("Minion_T100", None, "未知英雄 → 未知英雄"),
+        ]:
+            with self.subTest(killer=killer, victim=victim):
+                event.update(KillerName=killer, VictimName=victim)
+                self.assertEqual(self.project()["events"][0][2], expected)
+        red.update(riotIdGameName="HiddenBlue")
+        event.update(KillerName="HiddenBlue", VictimName="HiddenBlue#TWO")
+        self.assertEqual(self.project()["events"][0][2], "未知英雄 → 红英雄")
+
     def test_unknown_price_nonstandard_team_and_patch(self):
         self.game["allPlayers"][0]["items"].append({"itemID": 999, "displayName": "未知"})
         view = self.project()

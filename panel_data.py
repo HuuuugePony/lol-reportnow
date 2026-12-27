@@ -29,6 +29,23 @@ def patch_series(version):
     return ".".join(version.split(".")[:2])
 
 
+def player_aliases(player):
+    game_name = player.get("riotIdGameName")
+    tag = player.get("riotIdTagLine")
+    aliases = {value for value in (player.get("riotId"), game_name, player.get("summonerName"))
+               if isinstance(value, str) and value}
+    bare_names = {alias.partition("#")[0] for alias in aliases}
+    aliases.update(bare_names - {""})
+    if isinstance(game_name, str) and game_name and isinstance(tag, str) and tag:
+        aliases.add(f"{game_name}#{tag}")
+    return aliases
+
+
+def event_hero(identity, heroes):
+    candidates = heroes.get(identity, ()) if isinstance(identity, str) else ()
+    return candidates[0] if len(candidates) == 1 and candidates[0] != "—" else "未知英雄"
+
+
 def inventory(items, catalogue):
     if items is None:
         return "—", None, None
@@ -129,9 +146,8 @@ class Match:
         for player in sorted(players, key=lambda p: p.get("team") != "ORDER"):
             team = player.get("team") or "?"
             hero = player.get("championName") or "—"
-            for identity in (player.get("riotId"), player.get("summonerName")):
-                if identity:
-                    heroes[identity] = hero
+            for identity in player_aliases(player):
+                heroes.setdefault(identity, []).append(hero)
             scores = player.get("scores") or {}
             stats = {key: number(scores.get(key)) for key in SCORES}
             cs = stats["creepScore"]
@@ -179,21 +195,24 @@ class Match:
         own.update(currentGold=number(active.get("currentGold")),
                    resourceType=champion_stats.get("resourceType") or "资源")
 
-        timeline, history_events = [], []
+        timeline, history_events, seen = [], [], set()
         for event in events:
             spec = EVENTS.get(event.get("EventName"))
             if spec:
                 label, fields = spec
                 if event["EventName"] == "ChampionKill":
-                    details = [heroes.get(event.get(field), "未知英雄") for field in fields]
+                    details = [event_hero(event.get(field), heroes) for field in fields]
                 else:
                     details = [str(event[field]) for field in fields if event.get(field)]
                 entry = [number(event.get("EventTime")), label, " → ".join(details)]
-                timeline.append(entry)
                 event_id = event.get("EventID")
                 # Used only in memory to recognize the same event as roster visibility changes.
                 key = event_id if type(event_id) is int else (
                     entry[0], event["EventName"], tuple(str(event.get(field)) for field in fields))
+                if key in seen:
+                    continue
+                seen.add(key)
+                timeline.append(entry)
                 history_events.append((key, tuple(entry)))
         timeline.sort(key=lambda event: event[0] if event[0] is not None else -1, reverse=True)
         self.history_events = history_events

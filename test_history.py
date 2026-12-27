@@ -100,6 +100,20 @@ class HistoryTests(unittest.TestCase):
 
     def test_authenticated_read_only_routes(self):
         self.game_at(120)
+        blue, red = self.game["allPlayers"]
+        blue["riotIdGameName"] = "HiddenBlue"
+        red.update(riotIdGameName="HiddenRed", riotIdTagLine="TAG")
+        events = self.game["events"]["Events"]
+        events.extend([
+            {"EventID": 1, "EventName": "ChampionKill", "EventTime": 121,
+             "KillerName": "HiddenBlue", "VictimName": "HiddenRed#TAG"},
+            {"EventID": 2, "EventName": "ChampionKill", "EventTime": 122,
+             "KillerName": "AlternateBlue", "VictimName": "HiddenRed"},
+        ])
+        events.append(dict(events[-2]))
+        self.game_at(123)
+        blue["summonerName"] = "AlternateBlue"
+        self.game_at(124)
         match_id = self.live()["match"]["id"]
         with make_server("127.0.0.1", 0, self.report, "0123") as server:
             thread = Thread(target=server.serve_forever)
@@ -125,6 +139,15 @@ class HistoryTests(unittest.TestCase):
                 live, listing, replay = (call(path, auth) for path in paths)
                 self.assertEqual(listing["matches"][0]["id"], match_id)
                 self.assertEqual(replay["points"], live["points"])
+                report = call("/api/report", auth)
+                self.assertEqual([event[2] for event in report["events"] if event[0] >= 121],
+                                 ["蓝英雄 → 红英雄", "蓝英雄 → 红英雄"])
+                self.assertCountEqual(replay["events"], [
+                    [121, "击杀", "蓝英雄 → 红英雄"], [122, "击杀", "未知英雄 → 红英雄"],
+                ])
+                for secret in (b"HiddenBlue", b"HiddenRed", b"AlternateBlue"):
+                    self.assertNotIn(secret, self.path.read_bytes())
+                    self.assertNotIn(secret, json.dumps([report, live, replay]).encode())
                 for suffix in ("0" * 32, "../history.sqlite3", "%2e%2e", match_id + "?raw=1", match_id + "/"):
                     status(404, "/api/history/" + suffix, auth)
                 status(404, paths[-1], auth, method="POST")
