@@ -15,3 +15,6 @@ __pycache__/
 secrets/
 credentials*
 /data/
+/pengu/phone-report/settings.json
+/pengu/phone-report/status.json
+/pengu/phone-report/watcher.lock

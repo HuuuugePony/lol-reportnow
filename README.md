@@ -1,4 +1,4 @@
-# 峡谷数据面板 1.3.2
+# 峡谷数据面板 1.4.0
 
 Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip 依赖。面板每两秒读取本机对局数据，展示英雄、等级、K/D/A、补刀、当前装备和装备估值。
 
@@ -39,6 +39,15 @@ Windows 上运行 `python lol_panel.py`。需要带 Tk 的 Python 3，无需 pip
 JSON 接口为 `GET /api/report`。设置 PIN 的局域网模式先向 `POST /api/session` 提交 4 位 PIN，正文类型为 `application/octet-stream`。再用返回的 `token` 构造 `Authorization: Bearer <token>` 请求头读取战报。30 秒内输错 5 次会暂停新登录 30 秒，已登录的页面仍可刷新。断线时返回 `{"connected": false}`，对局数据暂时无法解析时额外返回 `"unavailable": true`。接口只返回战报展示字段，不包含原始对局数据、玩家 Riot ID 或召唤师名。HTTP 仅用于可信局域网，PIN 和令牌通过 HTTP 明文传输，请使用本次专用的 PIN，勿将服务暴露到互联网。
 
 队伍汇总保留原有的数值字段，新增 `stat_coverage`。其中每项为 `[已知成员数, 队伍成员总数]`，数值字段在全员缺报时为 `null`。
+
+## Pengu 手机战报自动启动（Windows）
+
+1. 已使用 Pengu Loader 的用户可将项目中的 `pengu/phone-report` 整个目录复制到 Pengu 的 `plugins` 下。需要提供 Settings、Toast 和文件接口的 Pengu Loader 1.2.0 或更新版本。下次正常打开客户端时，在 Pengu 设置中选「手机战报」，也可在命令栏搜索「手机战报设置」。打开「对局开始时自动启动手机战报」。开关默认关闭。
+2. 在项目目录运行 `python panel_watcher.py --plugin-dir "C:\你的Pengu目录\plugins\phone-report"`，替换为复制后的完整路径。默认仅可在电脑本机查看。让手机访问时加 `--lan`，电脑和手机需连同一个可信 Wi-Fi。多网卡时加 `--bind 192.168.1.23`，替换为电脑的 Wi-Fi 地址。每次服务启动时，电脑的独立窗口显示新的四位 PIN。点击「查看服务状态和地址」即可查看手机 URL。
+3. 只有明确传入 `--lan --no-pin` 才会免登录。此时同一网络的任何设备都可读取战报、趋势和历史，请勿在公共 Wi-Fi 使用。可用 `--port` 和 `--patch`。后台每约两秒读取官方本机接口，短时断线会等待恢复。收到结束事件后保留五分钟复盘时间。若未收到结束事件，连续断线约 90 秒后进入复盘，最多保留至最后有效快照后五分钟。期间开始下一局会继续使用已运行的服务。关闭开关会停止后台启动的服务。若端口被已运行的服务占用，后台会提示并重试。
+4. 如需 Windows 登录时启动，按 Win+R 打开 `shell:startup`，手动新建快捷方式。目标填写 Python 的完整路径、项目中 `panel_watcher.py` 的完整路径及第 2 步参数。路径有空格时分别加双引号。删除快捷方式即可撤销登录自启。卸载时先关闭开关并在后台终端按 Ctrl+C，再移除复制的 `phone-report` 目录。
+
+插件只在自己的目录保存开关、读取后台状态和地址。战报及历史沿用网页的只读和鉴权规则，PIN 和会话令牌不会出现在插件文件、地址或日志中。Sona 无需改动。[Pengu 设置接口](https://pengu.dev/runtime-api/settings) · [Pengu 插件文件接口](https://pengu.dev/runtime-api/fs)
 
 ## 实时趋势与历史复盘
 

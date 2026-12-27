@@ -84,6 +84,14 @@ def valid_pin(pin):
     return len(pin) == 4 and pin.isascii() and pin.isdecimal()
 
 
+class ReportServer(ThreadingHTTPServer):
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(address, port, report, pin=None):
     if pin is not None and not valid_pin(pin):
         raise ValueError("PIN 必须是 4 位 ASCII 数字")
@@ -184,7 +192,7 @@ def make_server(address, port, report, pin=None):
             else:
                 self.reply(401, b"Incorrect PIN")
 
-    return ThreadingHTTPServer((address, port), Handler)
+    return ReportServer((address, port), Handler)
 
 
 def serve(address, port, patch, lan, poll_game, load_catalogue, *, no_pin=False):
